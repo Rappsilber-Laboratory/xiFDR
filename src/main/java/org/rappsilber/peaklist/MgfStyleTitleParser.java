@@ -45,7 +45,9 @@ public class MgfStyleTitleParser {
     public String fileName;
     HashMap<String,HashSet<String>> parts2titles = new HashMap<String, HashSet<String>>();
     HashMap<Integer,HashSet<String>> int2titles = new HashMap<Integer, HashSet<String>>();
-    Pattern isNummeric = Pattern.compile("^[\\+\\-]?[0-9]+(:?\\.[0-9]+)?$");
+    Pattern isNummeric = Pattern.compile("^[\\+\\-]?[0-9]+(?:\\.[0-9]+)?$");
+    // scan numbers are looked up as integers; decimals (e.g. "RT 12.345") must not reach parseInt
+    Pattern isInteger = Pattern.compile("^[\\+\\-]?[0-9]{1,9}$");
     
     HashMap<String,ParseEnrtry> titlesToID = new HashMap<String, ParseEnrtry>();
 
@@ -62,7 +64,7 @@ public class MgfStyleTitleParser {
             titles = new HashSet<>();
             parts2titles.put(key, titles);
         }
-        if (isNummeric.matcher(key).matches()) {
+        if (isInteger.matcher(key).matches()) {
             Integer ikey =Integer.parseInt(key);
             titles = int2titles.get(ikey);
             if (titles == null) {
@@ -179,7 +181,7 @@ public class MgfStyleTitleParser {
             return null;
         
         HashSet<String> st = null;
-        if (!isNummeric.matcher(scan).matches()) {
+        if (!isInteger.matcher(scan).matches()) {
             st = parts2titles.get(scan);
         } else {
             st = int2titles.get(Integer.parseInt(scan));
@@ -205,7 +207,7 @@ public class MgfStyleTitleParser {
 
         }
 
-        Pattern sp = Pattern.compile("^.*[^0-9]"+scan+"([^0-9].*)?$");
+        Pattern sp = Pattern.compile("^.*[^0-9]"+Pattern.quote(scan)+"([^0-9].*)?$");
         for (String t : runTitles) {
             String tr = t.replace(run, "");
             if (sp.matcher(tr).matches())
