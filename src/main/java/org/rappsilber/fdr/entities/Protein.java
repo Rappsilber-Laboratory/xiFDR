@@ -332,7 +332,7 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
             }
                 
         }
-        Matcher m = sptr_regex.matcher(a);
+        Matcher m = sptr_regex.matcher(accession);
         if (m.matches()) {
             accession = m.group(1);
             //if (m.groupCount()>1 && m.group(2) != null && m.group(2).trim().length()>0)
