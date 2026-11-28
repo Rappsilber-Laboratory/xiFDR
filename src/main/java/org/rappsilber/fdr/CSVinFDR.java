@@ -618,7 +618,7 @@ public class CSVinFDR extends OfflineFDR {
                 
                 psm.setSearchID(search_id);
                 psm.addOtherInfo("peptide1 score", peptide1score);
-                psm.addOtherInfo("peptide2 score", peptide1score);
+                psm.addOtherInfo("peptide2 score", peptide2score);
                 
             }
             if (minscore< 0)
