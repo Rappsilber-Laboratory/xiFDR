@@ -751,7 +751,8 @@ public class MZIdentMLExport {
                                 mod.getCvParam().add(xlModParam);
                                 mod.getCvParam().addAll(stubs);
                                 mzidPep.getModification().add(mod);
-                                link = pp.getPeptideLinkSite(pi+1);
+                                // same 0-based convention as the donor site above
+                                link = pp.getPeptideLinkSite(pi+1)-1;
                                 mod = getCrosslinkerReceptorModification(link, 0, fragmentIsMono);
                                 xlModParam = new CvParam();
                                 xlModParam.setAccession(getCrosslinkedAcceptorModAcc());
