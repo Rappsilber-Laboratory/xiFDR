@@ -603,7 +603,6 @@ public class MZIdentMLExport {
             // Get the next spectrum.
 //            Spectrum spectrum = iter.next();
             PSM f = psms.get(0);
-            int spectrumNumber = Integer.parseInt(f.getScan());//note: spectrum number seems to be a sequential index. For the spectrum number as found in xtandem file use spectrumId
             String run = f.getRun();
 
             /**
