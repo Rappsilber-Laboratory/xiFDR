@@ -52,7 +52,7 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
     private Protein decoy_complement = null;
     
     public static String DECOY_PREFIX = null;
-    public static Pattern DEFAULT_DECOY_PATTERN = Pattern.compile("^(REV|RAN|RANDOM|SHUFFLE|REVERSE)[:_]", Pattern.CASE_INSENSITIVE);
+    public static Pattern DEFAULT_DECOY_PATTERN = Pattern.compile("^(REV|RAN|RANDOM|SHUFFLE|REVERSE|DECOY)[:_]", Pattern.CASE_INSENSITIVE);
     String zero = ""+(char)0;
     private Pattern zerosplit = Pattern.compile(zero);
     private Pattern spacesplit = Pattern.compile("^\\s*(\"[^\"]*\"|'[^']*'|\\([^)]*\\)|[^\\s]+)");
@@ -325,7 +325,7 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
         accession = a;
         if (decoy_prefix == null) {
             Matcher ddm = DEFAULT_DECOY_PATTERN.matcher(accession);
-            if (ddm.matches()) {
+            if (ddm.lookingAt()) {
                 accession = accession.substring(ddm.end());
                 this.isDecoy = true;
             }
@@ -345,7 +345,7 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
 
         if (decoy_prefix == null) {
             Matcher ddm = DEFAULT_DECOY_PATTERN.matcher(accession);
-            if (ddm.matches()) {
+            if (ddm.lookingAt()) {
                 accession = accession.substring(ddm.end());
                 this.isDecoy = true;
             }
