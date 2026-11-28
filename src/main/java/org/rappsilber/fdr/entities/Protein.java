@@ -323,6 +323,13 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
      */
     public void setAccession(String a, String decoy_prefix) {
         accession = a;
+        // an empty or "auto" prefix means auto-detection, as documented
+        if (decoy_prefix != null) {
+            decoy_prefix = decoy_prefix.trim();
+            if (decoy_prefix.isEmpty() || decoy_prefix.equalsIgnoreCase("auto")) {
+                decoy_prefix = null;
+            }
+        }
         if (decoy_prefix == null) {
             Matcher ddm = DEFAULT_DECOY_PATTERN.matcher(accession);
             if (ddm.lookingAt()) {
@@ -330,7 +337,7 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
                 this.isDecoy = true;
             }
         } else {
-            if (accession.startsWith(decoy_prefix)) {
+            if (accession.regionMatches(true, 0, decoy_prefix, 0, decoy_prefix.length())) {
                 this.isDecoy = true;
                 accession = accession.substring(decoy_prefix.length());
             }
@@ -350,7 +357,7 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
                 this.isDecoy = true;
             }
         } else {
-            if (accession.startsWith(decoy_prefix)) {
+            if (accession.regionMatches(true, 0, decoy_prefix, 0, decoy_prefix.length())) {
                 this.isDecoy = true;
                 accession = accession.substring(decoy_prefix.length());
             }

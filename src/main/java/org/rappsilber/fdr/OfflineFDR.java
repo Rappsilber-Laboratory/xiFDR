@@ -3847,7 +3847,7 @@ public abstract class OfflineFDR {
                 }
 
             } else if (arg.toLowerCase().startsWith("--decoyprefix=")) {
-                String what = arg.substring("--decoyprefix=".length()).trim().toLowerCase();
+                String what = arg.substring("--decoyprefix=".length()).trim();
                 Protein.DECOY_PREFIX = what;
             } else if (arg.toLowerCase().startsWith("--boost=")) {
                 String what = arg.substring("--boost=".length()).trim().toLowerCase();
