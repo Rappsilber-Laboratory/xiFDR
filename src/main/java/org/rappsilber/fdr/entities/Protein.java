@@ -123,6 +123,10 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
         setAccession(accession, decoyPrefix);
         
         this.description = description;
+        // The explicit decoy flag (e.g. the CSV decoy column) is authoritative:
+        // it deliberately overrides any decoy state that setAccession() derived
+        // from a decoy prefix. setAccession() still strips the prefix so that
+        // the accession matches its target counterpart.
         this.isDecoy = isDecoy;
         this.linearSupport = linear;
         this.internalSupport = internal;
