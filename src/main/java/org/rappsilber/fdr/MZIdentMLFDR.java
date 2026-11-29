@@ -15,6 +15,8 @@
  */
 package org.rappsilber.fdr;
 
+import org.rappsilber.fdr.utils.MZIdentMLExport;
+import org.rappsilber.fdr.entities.Protein;
 import org.rappsilber.fdr.result.FDRResult;
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -399,8 +401,8 @@ public class MZIdentMLFDR extends OfflineFDR {
                     }
                     
                     DBSequence seq = dbSequenceIdHashMap.get(seqref);
-                    String acc = seq.getAccession();
-                    String desc = seq.getName();
+                    String acc = getAccession(seq);
+                    String desc = getName(seq);
                     Double score = psmScores.get(sii);
                     if (score == null)
                         score = 0.0;
@@ -489,12 +491,12 @@ public class MZIdentMLFDR extends OfflineFDR {
 //                        int pepend2 = pepev2.getEnd();
                         
                         DBSequence seq1 = dbSequenceIdHashMap.get(seqref1);
-                        String acc1 = seq1.getAccession();
-                        String desc1 = seq1.getName();
+                        String acc1 = getAccession(seq1);
+                        String desc1 = getName(seq1);
                         Double score1 = psmScores.get(sii1);
                         DBSequence seq2 = dbSequenceIdHashMap.get(seqref2);
-                        String acc2 = seq2.getAccession();
-                        String desc2 = seq2.getName();
+                        String acc2 = getAccession(seq2);
+                        String desc2 = getName(seq2);
                         Double score2 = psmScores.get(sii2);
                         //boolean isDecoy = seq.getSearchDatabase().
                         double score  = 0;
@@ -660,6 +662,32 @@ public class MZIdentMLFDR extends OfflineFDR {
                 + "                         default: score\n"
                 + "--passthreshold-only     only read matches flagged as\n"
                 + "                         passThreshold in the mzIdentML\n";
+    }
+
+    /**
+     * The accession as it was before the export. With automatic prefix
+     * detection the prefix is kept, because Protein removes exactly one.
+     * Without it, Protein could remove part of the accession, e.g. of RAN_HUMAN.
+     */
+    private static String getAccession(DBSequence protein) {
+        String setting = Protein.DECOY_PREFIX == null ? "" : Protein.DECOY_PREFIX.trim();
+        boolean automatic = setting.isEmpty() || setting.equalsIgnoreCase("auto");
+        if (!MZIdentMLExport.hasAddedDecoyPrefix(protein)) {
+            return protein.getAccession();
+        }
+        String original = protein.getAccession().substring(MZIdentMLExport.DECOY_PREFIX.length());
+        if (automatic) {
+            return protein.getAccession();
+        }
+        // Protein removes the given prefix once. Keep one for it, if the accession itself starts like that
+        return !setting.equalsIgnoreCase("none") && original.regionMatches(true, 0, setting, 0, setting.length())
+                ? setting + original : original;
+    }
+
+    private static String getName(DBSequence protein) {
+        String name = protein.getName();
+        return name != null && name.startsWith(MZIdentMLExport.DECOY_PREFIX) && MZIdentMLExport.hasAddedDecoyPrefix(protein)
+                ? name.substring(MZIdentMLExport.DECOY_PREFIX.length()) : name;
     }
 
     @Override
