@@ -4453,9 +4453,6 @@ public abstract class OfflineFDR {
             "CalcMz",
             "Score"
         }));
-        for (String r : foundRuns.keySet()) {
-            ret.add(r);
-        }
         return ret;
     }
 
