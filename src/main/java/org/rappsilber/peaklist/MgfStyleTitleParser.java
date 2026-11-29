@@ -91,7 +91,8 @@ public class MgfStyleTitleParser {
         this.pepMZ = pepMZ;
         this.pepCharge = pepCharge;
         this.scanEnd = scanEnd;
-        BufferedReader in = new BufferedReader(new FileReader(f));
+        // closed when done; an open handle keeps the peak list locked on Windows
+        try (BufferedReader in = new BufferedReader(new FileReader(f))) {
         String line;
         int index=-1;
         byte charge= 0;
@@ -154,6 +155,7 @@ public class MgfStyleTitleParser {
             }
         }
         return index+1;
+        }
     }
     
     /**
