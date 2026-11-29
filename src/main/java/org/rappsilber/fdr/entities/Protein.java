@@ -323,18 +323,23 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
      */
     public void setAccession(String a, String decoy_prefix) {
         accession = a;
-        // an empty or "auto" prefix means auto-detection, as documented
+        // an empty or "auto" prefix means auto-detection, as documented;
+        // "none" means decoy accessions carry no prefix: never strip anything
+        boolean neverStrip = false;
         if (decoy_prefix != null) {
             decoy_prefix = decoy_prefix.trim();
             if (decoy_prefix.isEmpty() || decoy_prefix.equalsIgnoreCase("auto")) {
                 decoy_prefix = null;
+            } else if (decoy_prefix.equalsIgnoreCase("none")) {
+                neverStrip = true;
             }
         }
         // Only decoys lose a decoy prefix, and only once: the decoy flag is set
         // by the input (isDecoy), not guessed from the accession. Stripping a
         // target, or stripping twice (REV_RAN_HUMAN -> HUMAN), would break the
         // target-decoy pairing.
-        boolean stripped = this.isDecoy && stripDecoyPrefix(decoy_prefix);
+        boolean strip = this.isDecoy && !neverStrip;
+        boolean stripped = strip && stripDecoyPrefix(decoy_prefix);
         Matcher m = sptr_regex.matcher(accession);
         if (m.matches()) {
             accession = m.group(1);
@@ -343,7 +348,7 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
         }
 
         // the prefix may also sit inside a UniProt header (sp|REV_P12345|NAME)
-        if (this.isDecoy && !stripped) {
+        if (strip && !stripped) {
             stripDecoyPrefix(decoy_prefix);
         }
         this.decoy_complement = null;        

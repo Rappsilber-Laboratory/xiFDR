@@ -765,7 +765,10 @@ public class CSVinFDR extends OfflineFDR {
                 + "--filter                 text filter for what rows to read in. E.g.:\n"
                 + "                         \"[crosslinker] = 'BS3' AND [Charge] >= 4\"\n"
                 + "--decoy-prefix           prefix used to denote decoy accessions\n"
-                + "                         if empty RAN_, REV_ and DECOY: are tried\n";
+                + "                         if empty or auto: REV_, RAN_, RANDOM_,\n"
+                + "                         REVERSE_, SHUFFLE_ and DECOY_/DECOY: are tried\n"
+                + "                         none: decoy accessions have no prefix\n"
+                + "                         (only decoy-flagged proteins are stripped)\n";
         
     }
     
