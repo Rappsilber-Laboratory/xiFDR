@@ -120,14 +120,14 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
      */
     public Protein(long id, String accession, String description, boolean isDecoy, boolean linear, boolean internal, boolean between, String decoyPrefix) {
         this.id = id;
+        // The explicit decoy flag (e.g. the CSV decoy column) is authoritative.
+        // It is set first, because setAccession() strips a decoy prefix only
+        // from decoys: a target whose accession merely looks prefixed (e.g.
+        // the entry names RAN_HUMAN or REV_HV1H2) keeps its accession.
+        this.isDecoy = isDecoy;
         setAccession(accession, decoyPrefix);
         
         this.description = description;
-        // The explicit decoy flag (e.g. the CSV decoy column) is authoritative:
-        // it deliberately overrides any decoy state that setAccession() derived
-        // from a decoy prefix. setAccession() still strips the prefix so that
-        // the accession matches its target counterpart.
-        this.isDecoy = isDecoy;
         this.linearSupport = linear;
         this.internalSupport = internal;
         this.betweenSupport = between;
@@ -330,19 +330,11 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
                 decoy_prefix = null;
             }
         }
-        if (decoy_prefix == null) {
-            Matcher ddm = DEFAULT_DECOY_PATTERN.matcher(accession);
-            if (ddm.lookingAt()) {
-                accession = accession.substring(ddm.end());
-                this.isDecoy = true;
-            }
-        } else {
-            if (accession.regionMatches(true, 0, decoy_prefix, 0, decoy_prefix.length())) {
-                this.isDecoy = true;
-                accession = accession.substring(decoy_prefix.length());
-            }
-                
-        }
+        // Only decoys lose a decoy prefix, and only once: the decoy flag is set
+        // by the input (isDecoy), not guessed from the accession. Stripping a
+        // target, or stripping twice (REV_RAN_HUMAN -> HUMAN), would break the
+        // target-decoy pairing.
+        boolean stripped = this.isDecoy && stripDecoyPrefix(decoy_prefix);
         Matcher m = sptr_regex.matcher(accession);
         if (m.matches()) {
             accession = m.group(1);
@@ -350,20 +342,30 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
             //    this.setName(m.group(2));
         }
 
+        // the prefix may also sit inside a UniProt header (sp|REV_P12345|NAME)
+        if (this.isDecoy && !stripped) {
+            stripDecoyPrefix(decoy_prefix);
+        }
+        this.decoy_complement = null;        
+    }
+
+    /**
+     * Removes a leading decoy prefix from the accession.
+     * @param decoy_prefix explicit prefix, or null for the default patterns
+     * @return true if a prefix was removed
+     */
+    private boolean stripDecoyPrefix(String decoy_prefix) {
         if (decoy_prefix == null) {
             Matcher ddm = DEFAULT_DECOY_PATTERN.matcher(accession);
             if (ddm.lookingAt()) {
                 accession = accession.substring(ddm.end());
-                this.isDecoy = true;
+                return true;
             }
-        } else {
-            if (accession.regionMatches(true, 0, decoy_prefix, 0, decoy_prefix.length())) {
-                this.isDecoy = true;
-                accession = accession.substring(decoy_prefix.length());
-            }
-                
+        } else if (accession.regionMatches(true, 0, decoy_prefix, 0, decoy_prefix.length())) {
+            accession = accession.substring(decoy_prefix.length());
+            return true;
         }
-        this.decoy_complement = null;        
+        return false;
     }
 
     /**
@@ -513,6 +515,8 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
     public Protein decoyComplement() {
         if (this.decoy_complement == null) {
             this.decoy_complement = new Protein(id, accession, name, description, !isDecoy, linearSupport, internalSupport, betweenSupport);
+            // the accession is already normalised; do not let the constructor parse it again
+            this.decoy_complement.accession = accession;
         }
         return this.decoy_complement;
     }
