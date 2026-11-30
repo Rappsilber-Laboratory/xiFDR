@@ -218,6 +218,26 @@ public class CSVinFDR extends OfflineFDR {
 
     }
 
+    /**
+     * If there are negative scores, shift all scores so that the lowest one is
+     * 1. All files that were read get the same shift, as their scores would
+     * not be comparable otherwise. It is always calculated from the original
+     * scores, so shifts do not add up if another file is read.
+     */
+    private void shiftNegativeScores() {
+        double minscore = Double.MAX_VALUE;
+        for (PSM p : allPSMs) {
+            if (p.getOriginalScore() < minscore) {
+                minscore = p.getOriginalScore();
+            }
+        }
+        if (minscore < 0) {
+            for (PSM p : allPSMs) {
+                p.setScore(p.getOriginalScore() - minscore + 1);
+            }
+        }
+    }
+
     public Pair<String[],String[]> match_accession_to_peppositions(String[] accessions,String[] descriptions, String[] pepPositions, int lineNumber) throws ParseException {
         if (accessions.length ==1) {
             if (pepPositions.length > 1) {
@@ -337,7 +357,6 @@ public class CSVinFDR extends OfflineFDR {
         Pattern cterminalAminoAcids = Pattern.compile("\\."+terminalAminoAcids +"$");
         
         int noPSMID =0;
-        double minscore = Double.MAX_VALUE;
         try {
             while (csv.next()) {
                 lineNumber++;
@@ -613,17 +632,13 @@ public class CSVinFDR extends OfflineFDR {
                 for (int c : forwardCols) {
                     psm.addOtherInfo(header[c], csv.getValue(c));
                 }
-                if (psm.getScore() < minscore)
-                    minscore = psm.getScore();
                 
                 psm.setSearchID(search_id);
                 psm.addOtherInfo("peptide1 score", peptide1score);
                 psm.addOtherInfo("peptide2 score", peptide2score);
                 
             }
-            if (minscore< 0)
-                for (PSM p : allPSMs)
-                    p.setScore(p.getScore()-minscore+1);
+            shiftNegativeScores();
             return true;
         } catch (Exception ex) {
             Logger.getLogger(this.getClass().getName()).log(Level.SEVERE,"Unexecpted exception while parsing line " + lineNumber, ex);
