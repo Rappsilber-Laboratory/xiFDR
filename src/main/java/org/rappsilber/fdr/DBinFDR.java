@@ -1038,7 +1038,7 @@ public class DBinFDR extends org.rappsilber.fdr.OfflineFDR implements XiInFDR {
                     double pmz = rs.getDouble(exp_mzColumn);
                     double f = 1;
                     if (pepSeq2 != null && !pepSeq2.isEmpty() && p1c + p2c > 0) {
-                        scoreRatio = (p1c) / (p1c + p2c + 1);
+                        scoreRatio = p1c / (p1c + p2c);
                     }
                     
                     double peptide1score = score*scoreRatio;
@@ -1741,7 +1741,7 @@ public class DBinFDR extends org.rappsilber.fdr.OfflineFDR implements XiInFDR {
                         ////                    double min = Math.min(p1c,p2c);
                         ////                    f = min/(p1c+p2c);
                         ////                    score = score * f;
-                        scoreRatio = (p1c) / (p1c + p2c + 1);
+                        scoreRatio = p1c / (p1c + p2c);
                         //                    if (p1c <3 || p2c <3) 
                         //                        continue;
                     }

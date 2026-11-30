@@ -439,7 +439,7 @@ public class CSVinFDR extends OfflineFDR {
                     Double p1c = csv.getDouble(cPep1Coverage);
                     Double p2c = csv.getDouble(cPep2Coverage);
                     if (p1c != null && p2c != null && p1c + p2c > 0) {
-                        scoreRatio = (p1c) / (p1c + p2c + 1);
+                        scoreRatio = p1c / (p1c + p2c);
                     } else {
                         scoreRatio =(4.0/5.0+(peplen1/(peplen1+peplen2)))/2;
                     }

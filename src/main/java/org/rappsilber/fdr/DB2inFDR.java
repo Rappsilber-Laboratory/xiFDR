@@ -1044,7 +1044,7 @@ import rappsilber.ms.statistics.utils.UpdateableLong;
                         double pmz = rs.getDouble(exp_mzColumn);
                         double f = 1;
                         if (pepSeq2 != null && !pepSeq2.isEmpty() && p1c + p2c > 0) {
-                            scoreRatio = (p1c) / (p1c + p2c + 1);
+                            scoreRatio = p1c / (p1c + p2c);
                         }
 
                         double peptide1score = score*scoreRatio;
