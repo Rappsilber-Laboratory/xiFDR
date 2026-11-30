@@ -219,6 +219,16 @@ public class CSVinFDR extends OfflineFDR {
     }
 
     /**
+     * The part of the score for peptide 1, if the file does not say how to split
+     * it: 40% for pairs and 90% for linear matches. These are the values that
+     * the integer division in (4.0/5.0+(peplen1/(peplen1+peplen2)))/2 always
+     * gave, but it failed if both lengths were 0.
+     */
+    private static double defaultScoreRatio(int peplen1, int peplen2) {
+        return peplen1 > 0 && peplen2 == 0 ? 0.9 : 0.4;
+    }
+
+    /**
      * If there are negative scores, shift all scores so that the lowest one is
      * 1. All files that were read get the same shift, as their scores would
      * not be comparable otherwise. It is always calculated from the original
@@ -449,7 +459,7 @@ public class CSVinFDR extends OfflineFDR {
 
                 // how to split up the score
                 
-                double scoreRatio = (4.0/5.0+(peplen1/(peplen1+peplen2)))/2;
+                double scoreRatio = defaultScoreRatio(peplen1, peplen2);
                 scoreRatio = csv.getDouble(cscoreratio, scoreRatio);
                 Double peptide1score = csv.getDouble(cPepScore1);
                 Double peptide2score = csv.getDouble(cPepScore2);
@@ -460,7 +470,7 @@ public class CSVinFDR extends OfflineFDR {
                     if (p1c != null && p2c != null && p1c + p2c > 0) {
                         scoreRatio = p1c / (p1c + p2c);
                     } else {
-                        scoreRatio =(4.0/5.0+(peplen1/(peplen1+peplen2)))/2;
+                        scoreRatio = defaultScoreRatio(peplen1, peplen2);
                     }
                     
                 }
