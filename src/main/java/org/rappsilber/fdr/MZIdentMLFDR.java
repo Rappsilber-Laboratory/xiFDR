@@ -506,8 +506,8 @@ public class MZIdentMLFDR extends OfflineFDR {
                         // both SIIs of a crosslink usually carry the same (pair) score
                         if (score1 != null && score1.equals(score2))  {
                             score  = score1;
-                            // same default split as CSVinFDR for peptide pairs
-                            scoreRatio = 0.4;
+                            // it does not say how much belongs to each peptide, and the order of the SIIs must not matter
+                            scoreRatio = 0.5;
                             peptide1score = score *scoreRatio;
                             peptide2score = score * (1-scoreRatio);
                         } else  {
