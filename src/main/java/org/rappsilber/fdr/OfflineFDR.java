@@ -3523,7 +3523,7 @@ public abstract class OfflineFDR {
                 + "--mzidemail"
                 + "--mzidorg"
                 + "--mzidaddr"
-                + "--validitycheck"
+                + "--validitychecks"
                 + "--validitymindecoy"
                 ;
 
@@ -3591,7 +3591,7 @@ public abstract class OfflineFDR {
                 + "--boost-between          when boosting try to maximize betweens\n"
                 + "--boost-selfbetween      when boosting first maximize self links,\n"
                 + "                         then maximize betweens\n"
-                + "--validitycheck          only accept subgroups that pass the validity check\n"
+                + "--validitychecks         only accept subgroups that pass the validity check\n"
                 + "--validitymindecoy=X     sub groups are considered invalid if\n"
                 + "                         not at least X(default: 2) TD macthes\n"
                 + "                         would be possible\n"
@@ -3886,7 +3886,7 @@ public abstract class OfflineFDR {
             } else if (arg.toLowerCase().equals("--single-step-boost")) {
                 settings.twoStepOptimization(false);
 
-            } else if (arg.toLowerCase().equals("--csvcharset=")) {
+            } else if (arg.toLowerCase().startsWith("--csvcharset=")) {
                 this.csvcharset = Charset.forName(arg.substring(arg.indexOf("=")+1));
             } else if (arg.toLowerCase().equals("--filter-consecutives") || arg.toLowerCase().equals("-C")) {
                 settings.setFilterConsecutivePeptides(true);
@@ -4086,10 +4086,9 @@ public abstract class OfflineFDR {
                 String l = arg.substring(arg.indexOf("=") + 1).trim();
                 settings.ignoreValidityChecks(false);
 
-            } else if (arg.contentEquals("--validitymindecoy=")) {
+            } else if (arg.startsWith("--validitymindecoy=")) {
                 String m = arg.substring(arg.indexOf("=") + 1).trim();
                 settings.setMinTD(Integer.parseInt(m));
-                settings.ignoreValidityChecks(true);
 
             } else if (arg.startsWith("--uniquePSMs=")) {
                 String bool = arg.substring(arg.indexOf("=") + 1).trim();
