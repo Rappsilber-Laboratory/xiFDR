@@ -327,7 +327,8 @@ public class PeptidePair extends AbstractFDRElement<PeptidePair> {//implements C
         for (PSM psm : chargeTopScoresPSM) {
             if (psm != null) {
                 score += psm.getScore() * psm.getScore();
-                if (psm.getPeptide1() == getPeptide1()) {
+                // not ==: equal peptides can be different objects, e.g. if files were read separately
+                if (psm.getPeptide1().equals(getPeptide1())) {
                     peptide1score += psm.getPeptide1Score() * psm.getPeptide1Score();
                     peptide2score += psm.getPeptide2Score() * psm.getPeptide2Score();
                 } else {
@@ -430,7 +431,7 @@ public class PeptidePair extends AbstractFDRElement<PeptidePair> {//implements C
         int prot2size = prot2.size();
         for (Protein p : prot2) {
             if (p.equals(prot)) {
-                score += peptide1score * peptide1score / prot2size;
+                score += peptide2score * peptide2score / prot2size;
                 break;
             }
         }

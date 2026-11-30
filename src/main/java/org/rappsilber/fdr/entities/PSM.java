@@ -531,7 +531,7 @@ public class PSM extends AbstractFDRElement<PSM> {
     }
 
     public double getPeptide2Score() {
-        return peptide1Score;
+        return peptide2Score;
     }
     
     /**
