@@ -869,7 +869,11 @@ public abstract class OfflineFDR {
 //        }
 
         if (!PSMScoreHighBetter) {
+            // the peptide scores need to change with the score
+            double share = PSM.getPeptide1Share(npepid1, npepid2, npeptide1Score, npeptide2Score);
             score = 10 - (10 * score);
+            npeptide1Score = score * share;
+            npeptide2Score = score * (1 - share);
         }
 
         PSM psm = new PSM(psmID, npepid1, npepid2, (short) nsite1, (short) nsite2, nproteinId1.isDecoy(), nproteinId2.isDecoy(), (byte) charge, score, npeptide1Score, npeptide2Score);
