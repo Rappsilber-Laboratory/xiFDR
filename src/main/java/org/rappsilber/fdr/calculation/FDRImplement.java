@@ -608,8 +608,9 @@ public class FDRImplement implements FDR {
                                 }
 
                                 double currfdr = 0;
-                                if (TD > 0) {
-                                    currfdr = addDD ? (TD + DD) / TT : (TD - DD) / TT;
+                                if (TD > 0 || DD > 0) {
+                                    // without any target left there is no FDR - keep the last one
+                                    currfdr = TT == 0 ? setFDR : addDD ? (TD + DD) / TT : (TD - DD) / TT;
                                 }
 
                                 if (currfdr < setFDR) {
