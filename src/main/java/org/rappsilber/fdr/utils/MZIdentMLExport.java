@@ -157,6 +157,11 @@ public class MZIdentMLExport {
         }
     }
 
+    /** Prefix for the accession and name of decoy proteins */
+    public static final String DECOY_PREFIX = "DECOY:";
+    /** The ids of the DBSequences are this followed by the accession - with "decoy" in between for decoys */
+    private static final String DBSEQUENCE_ID_PREFIX = "dbseq_";
+
     OfflineFDR fdr;
     FDRResult fdrResult;
     /**
@@ -603,7 +608,6 @@ public class MZIdentMLExport {
             // Get the next spectrum.
 //            Spectrum spectrum = iter.next();
             PSM f = psms.get(0);
-            int spectrumNumber = Integer.parseInt(f.getScan());//note: spectrum number seems to be a sequential index. For the spectrum number as found in xtandem file use spectrumId
             String run = f.getRun();
 
             /**
@@ -752,7 +756,8 @@ public class MZIdentMLExport {
                                 mod.getCvParam().add(xlModParam);
                                 mod.getCvParam().addAll(stubs);
                                 mzidPep.getModification().add(mod);
-                                link = pp.getPeptideLinkSite(pi+1);
+                                // same 0-based convention as the donor site above
+                                link = pp.getPeptideLinkSite(pi+1)-1;
                                 mod = getCrosslinkerReceptorModification(link, 0, fragmentIsMono);
                                 xlModParam = new CvParam();
                                 xlModParam.setAccession(getCrosslinkedAcceptorModAcc());
@@ -863,17 +868,15 @@ public class MZIdentMLExport {
                     HashMap<org.rappsilber.fdr.entities.Protein, HashSet<Integer>> protPositions = pep.getPositions();
                     for (org.rappsilber.fdr.entities.Protein prot : protPositions.keySet())  {
                         String protKey =  (prot.isDecoy() ? "decoy" : "") + prot.getAccession();
-                        String dbSeqId = "dbseq_" + protKey;
+                        String dbSeqId = DBSEQUENCE_ID_PREFIX + protKey;
                         DBSequence dbSeq = foundProts.get(protKey);
                         if (dbSeq == null) {
                             dbSeq = new DBSequence();
                             foundProts.put(protKey, dbSeq);
-                            dbSeq.setAccession(prot.getAccession());
-                            if (prot.isDecoy()) {
-                                dbSeq.setName("decoy");
-                            } else {
-                                dbSeq.setName(prot.getName() == null || prot.getName().trim().length() == 0 ? prot.getAccession() : prot.getName());
-                            }
+                            // decoys need their own accession and name, that also say what protein they come from
+                            String decoyPrefix = prot.isDecoy() ? DECOY_PREFIX : "";
+                            dbSeq.setAccession(decoyPrefix + prot.getAccession());
+                            dbSeq.setName(decoyPrefix + (prot.getName() == null || prot.getName().trim().length() == 0 ? prot.getAccession() : prot.getName()));
                             if (prot.getDescription() != null  && prot.getDescription().trim().length()>0)
                                 dbSeq.getCvParam().add(makeCvParam("MS:1001088", "protein description", psiCV,prot.getDescription()));
                             if (prot.getSize() >0)
@@ -1114,6 +1117,16 @@ public class MZIdentMLExport {
             residuepairID++;
         }        
         
+    }
+
+    /**
+     * Was the prefix of this decoy added by this export? This does not rely on
+     * the accession alone, as decoys from other software can have the same prefix.
+     */
+    public static boolean hasAddedDecoyPrefix(DBSequence protein) {
+        String accession = protein.getAccession();
+        return accession != null && accession.startsWith(DECOY_PREFIX)
+                && (DBSEQUENCE_ID_PREFIX + "decoy" + accession.substring(DECOY_PREFIX.length())).equals(protein.getId());
     }
 
     private ArrayList<CvParam> parseStubs(RunConfig conf) {

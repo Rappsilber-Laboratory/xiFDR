@@ -218,6 +218,36 @@ public class CSVinFDR extends OfflineFDR {
 
     }
 
+    /**
+     * The part of the score for peptide 1, if the file does not say how to split
+     * it: 40% for pairs and 90% for linear matches. These are the values that
+     * the integer division in (4.0/5.0+(peplen1/(peplen1+peplen2)))/2 always
+     * gave, but it failed if both lengths were 0.
+     */
+    private static double defaultScoreRatio(int peplen1, int peplen2) {
+        return peplen1 > 0 && peplen2 == 0 ? 0.9 : 0.4;
+    }
+
+    /**
+     * If there are negative scores, shift all scores so that the lowest one is
+     * 1. All files that were read get the same shift, as their scores would
+     * not be comparable otherwise. It is always calculated from the original
+     * scores, so shifts do not add up if another file is read.
+     */
+    private void shiftNegativeScores() {
+        double minscore = Double.MAX_VALUE;
+        for (PSM p : allPSMs) {
+            if (p.getOriginalScore() < minscore) {
+                minscore = p.getOriginalScore();
+            }
+        }
+        if (minscore < 0) {
+            for (PSM p : allPSMs) {
+                p.setScore(p.getOriginalScore() - minscore + 1);
+            }
+        }
+    }
+
     public Pair<String[],String[]> match_accession_to_peppositions(String[] accessions,String[] descriptions, String[] pepPositions, int lineNumber) throws ParseException {
         if (accessions.length ==1) {
             if (pepPositions.length > 1) {
@@ -337,7 +367,6 @@ public class CSVinFDR extends OfflineFDR {
         Pattern cterminalAminoAcids = Pattern.compile("\\."+terminalAminoAcids +"$");
         
         int noPSMID =0;
-        double minscore = Double.MAX_VALUE;
         try {
             while (csv.next()) {
                 lineNumber++;
@@ -430,7 +459,7 @@ public class CSVinFDR extends OfflineFDR {
 
                 // how to split up the score
                 
-                double scoreRatio = (4.0/5.0+(peplen1/(peplen1+peplen2)))/2;
+                double scoreRatio = defaultScoreRatio(peplen1, peplen2);
                 scoreRatio = csv.getDouble(cscoreratio, scoreRatio);
                 Double peptide1score = csv.getDouble(cPepScore1);
                 Double peptide2score = csv.getDouble(cPepScore2);
@@ -439,9 +468,9 @@ public class CSVinFDR extends OfflineFDR {
                     Double p1c = csv.getDouble(cPep1Coverage);
                     Double p2c = csv.getDouble(cPep2Coverage);
                     if (p1c != null && p2c != null && p1c + p2c > 0) {
-                        scoreRatio = (p1c) / (p1c + p2c + 1);
+                        scoreRatio = p1c / (p1c + p2c);
                     } else {
-                        scoreRatio =(4.0/5.0+(peplen1/(peplen1+peplen2)))/2;
+                        scoreRatio = defaultScoreRatio(peplen1, peplen2);
                     }
                     
                 }
@@ -613,17 +642,13 @@ public class CSVinFDR extends OfflineFDR {
                 for (int c : forwardCols) {
                     psm.addOtherInfo(header[c], csv.getValue(c));
                 }
-                if (psm.getScore() < minscore)
-                    minscore = psm.getScore();
                 
                 psm.setSearchID(search_id);
                 psm.addOtherInfo("peptide1 score", peptide1score);
-                psm.addOtherInfo("peptide2 score", peptide1score);
+                psm.addOtherInfo("peptide2 score", peptide2score);
                 
             }
-            if (minscore< 0)
-                for (PSM p : allPSMs)
-                    p.setScore(p.getScore()-minscore+1);
+            shiftNegativeScores();
             return true;
         } catch (Exception ex) {
             Logger.getLogger(this.getClass().getName()).log(Level.SEVERE,"Unexecpted exception while parsing line " + lineNumber, ex);
@@ -765,7 +790,10 @@ public class CSVinFDR extends OfflineFDR {
                 + "--filter                 text filter for what rows to read in. E.g.:\n"
                 + "                         \"[crosslinker] = 'BS3' AND [Charge] >= 4\"\n"
                 + "--decoy-prefix           prefix used to denote decoy accessions\n"
-                + "                         if empty RAN_, REV_ and DECOY: are tried\n";
+                + "                         if empty or auto: REV_, RAN_, RANDOM_,\n"
+                + "                         REVERSE_, SHUFFLE_ and DECOY_/DECOY: are tried\n"
+                + "                         none: decoy accessions have no prefix\n"
+                + "                         (only decoy-flagged proteins are stripped)\n";
         
     }
     

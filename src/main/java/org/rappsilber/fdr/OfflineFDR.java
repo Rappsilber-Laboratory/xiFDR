@@ -869,7 +869,11 @@ public abstract class OfflineFDR {
 //        }
 
         if (!PSMScoreHighBetter) {
+            // the peptide scores need to change with the score
+            double share = PSM.getPeptide1Share(npepid1, npepid2, npeptide1Score, npeptide2Score);
             score = 10 - (10 * score);
+            npeptide1Score = score * share;
+            npeptide2Score = score * (1 - share);
         }
 
         PSM psm = new PSM(psmID, npepid1, npepid2, (short) nsite1, (short) nsite2, nproteinId1.isDecoy(), nproteinId2.isDecoy(), (byte) charge, score, npeptide1Score, npeptide2Score);
@@ -3519,7 +3523,7 @@ public abstract class OfflineFDR {
                 + "--mzidemail"
                 + "--mzidorg"
                 + "--mzidaddr"
-                + "--validitycheck"
+                + "--validitychecks"
                 + "--validitymindecoy"
                 ;
 
@@ -3587,7 +3591,7 @@ public abstract class OfflineFDR {
                 + "--boost-between          when boosting try to maximize betweens\n"
                 + "--boost-selfbetween      when boosting first maximize self links,\n"
                 + "                         then maximize betweens\n"
-                + "--validitycheck          only accept subgroups that pass the validity check\n"
+                + "--validitychecks         only accept subgroups that pass the validity check\n"
                 + "--validitymindecoy=X     sub groups are considered invalid if\n"
                 + "                         not at least X(default: 2) TD macthes\n"
                 + "                         would be possible\n"
@@ -3847,7 +3851,7 @@ public abstract class OfflineFDR {
                 }
 
             } else if (arg.toLowerCase().startsWith("--decoyprefix=")) {
-                String what = arg.substring("--decoyprefix=".length()).trim().toLowerCase();
+                String what = arg.substring("--decoyprefix=".length()).trim();
                 Protein.DECOY_PREFIX = what;
             } else if (arg.toLowerCase().startsWith("--boost=")) {
                 String what = arg.substring("--boost=".length()).trim().toLowerCase();
@@ -3882,7 +3886,7 @@ public abstract class OfflineFDR {
             } else if (arg.toLowerCase().equals("--single-step-boost")) {
                 settings.twoStepOptimization(false);
 
-            } else if (arg.toLowerCase().equals("--csvcharset=")) {
+            } else if (arg.toLowerCase().startsWith("--csvcharset=")) {
                 this.csvcharset = Charset.forName(arg.substring(arg.indexOf("=")+1));
             } else if (arg.toLowerCase().equals("--filter-consecutives") || arg.toLowerCase().equals("-C")) {
                 settings.setFilterConsecutivePeptides(true);
@@ -4082,10 +4086,9 @@ public abstract class OfflineFDR {
                 String l = arg.substring(arg.indexOf("=") + 1).trim();
                 settings.ignoreValidityChecks(false);
 
-            } else if (arg.contentEquals("--validitymindecoy=")) {
+            } else if (arg.startsWith("--validitymindecoy=")) {
                 String m = arg.substring(arg.indexOf("=") + 1).trim();
                 settings.setMinTD(Integer.parseInt(m));
-                settings.ignoreValidityChecks(true);
 
             } else if (arg.startsWith("--uniquePSMs=")) {
                 String bool = arg.substring(arg.indexOf("=") + 1).trim();
@@ -4450,9 +4453,6 @@ public abstract class OfflineFDR {
             "CalcMz",
             "Score"
         }));
-        for (String r : foundRuns.keySet()) {
-            ret.add(r);
-        }
         return ret;
     }
 

@@ -909,7 +909,7 @@ public class CSVSelection extends javax.swing.JPanel implements Iterable<CsvPars
         jLabel28.setText("Language");
 
         txtDecoyPrefix.setText("auto");
-        txtDecoyPrefix.setToolTipText("<html><body><p>In order to accurately match decoy proteins to their corresponding target proteins, <br/>it's important to remove any prefix included in the accession numbers for the decoys.<br/> \nFailing to do so can prevent proper assignment of target-decoy matches as self-links, resulting in false FDR estimates.\u0000<br/></p><p>\nBy default REV_, REVERSE_, DECOY_, DECOY:, RANDOM_, and RAN_ are recognised.</p></body></html>");
+        txtDecoyPrefix.setToolTipText("<html><body><p>In order to accurately match decoy proteins to their corresponding target proteins, <br/>it's important to remove any prefix included in the accession numbers for the decoys.<br/> \nFailing to do so can prevent proper assignment of target-decoy matches as self-links, resulting in false FDR estimates.\u0000<br/></p><p>\nBy default (auto) REV_, REVERSE_, DECOY_, DECOY:, RANDOM_, RAN_ and SHUFFLE_ are recognised; a prefix is only removed from decoys.<br/>Enter none if decoy accessions carry no prefix.</p></body></html>");
 
         jLabel3.setText("decoy prefix:");
 

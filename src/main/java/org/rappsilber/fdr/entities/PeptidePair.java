@@ -327,7 +327,7 @@ public class PeptidePair extends AbstractFDRElement<PeptidePair> {//implements C
         for (PSM psm : chargeTopScoresPSM) {
             if (psm != null) {
                 score += psm.getScore() * psm.getScore();
-                if (psm.getPeptide1() == getPeptide1()) {
+                if (hasSamePeptideOrder(psm)) {
                     peptide1score += psm.getPeptide1Score() * psm.getPeptide1Score();
                     peptide2score += psm.getPeptide2Score() * psm.getPeptide2Score();
                 } else {
@@ -340,6 +340,22 @@ public class PeptidePair extends AbstractFDRElement<PeptidePair> {//implements C
         score = Math.sqrt(score);
         peptide1score = Math.sqrt(peptide1score);
         peptide2score = Math.sqrt(peptide2score);
+    }
+
+    /**
+     * Is peptide 1 of the match also peptide 1 of this pair? Only for matches
+     * of this peptide pair.
+     * <p>This cannot use ==, as equal peptides can be different objects if
+     * files were read separately. It cannot use Peptide.equals() either, as
+     * that also compares the IDs. These start again for each file and can be
+     * the same for a target and a decoy with the same sequence.</p>
+     */
+    private boolean hasSamePeptideOrder(PSM psm) {
+        Peptide psmPeptide1 = psm.getPeptide1();
+        if (peptide1.getSequence().equals(peptide2.getSequence())) {
+            return psmPeptide1.isDecoy() == peptide1.isDecoy();
+        }
+        return psmPeptide1.getSequence().equals(peptide1.getSequence());
     }
 
     /**
@@ -430,7 +446,7 @@ public class PeptidePair extends AbstractFDRElement<PeptidePair> {//implements C
         int prot2size = prot2.size();
         for (Protein p : prot2) {
             if (p.equals(prot)) {
-                score += peptide1score * peptide1score / prot2size;
+                score += peptide2score * peptide2score / prot2size;
                 break;
             }
         }

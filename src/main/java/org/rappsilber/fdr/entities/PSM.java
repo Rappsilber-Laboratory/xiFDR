@@ -526,12 +526,40 @@ public class PSM extends AbstractFDRElement<PSM> {
 //        return scoreRatio;
 //    }
 
+    /**
+     * @return the part of the score that belongs to the first peptide. If the
+     * score was changed (e.g. by the shift for negative scores or by
+     * normalisation), the new score is split like the scores that were read in.
+     */
     public double getPeptide1Score() {
-        return peptide1Score;
+        return score == null ? peptide1Score
+                : score * getPeptide1Share(peptide1, peptide2, peptide1Score, peptide2Score);
     }
 
+    /**
+     * @return the part of the score that belongs to the second peptide
+     * @see #getPeptide1Score()
+     */
     public double getPeptide2Score() {
-        return peptide1Score;
+        return score == null ? peptide2Score
+                : score * (1 - getPeptide1Share(peptide1, peptide2, peptide1Score, peptide2Score));
+    }
+
+    /**
+     * Which part (0 to 1) of the score of a match belongs to the first peptide?
+     * If the peptide scores do not tell (both are 0, or only one is negative),
+     * linear matches give everything to their peptide and others half to each.
+     */
+    public static double getPeptide1Share(Peptide peptide1, Peptide peptide2, double peptide1Score, double peptide2Score) {
+        boolean oneNegative = (peptide1Score < 0 && peptide2Score > 0) || (peptide1Score > 0 && peptide2Score < 0);
+        double share = peptide1Score / (peptide1Score + peptide2Score);
+        if (!oneNegative && !Double.isNaN(share) && !Double.isInfinite(share)) {
+            return share;
+        }
+        if (peptide1 == Peptide.NOPEPTIDE) {
+            return 0;
+        }
+        return peptide2 == Peptide.NOPEPTIDE ? 1 : 0.5;
     }
     
     /**

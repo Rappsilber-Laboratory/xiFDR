@@ -52,7 +52,7 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
     private Protein decoy_complement = null;
     
     public static String DECOY_PREFIX = null;
-    public static Pattern DEFAULT_DECOY_PATTERN = Pattern.compile("^(REV|RAN|RANDOM|SHUFFLE|REVERSE)[:_]", Pattern.CASE_INSENSITIVE);
+    public static Pattern DEFAULT_DECOY_PATTERN = Pattern.compile("^(REV|RAN|RANDOM|SHUFFLE|REVERSE|DECOY)[:_]", Pattern.CASE_INSENSITIVE);
     String zero = ""+(char)0;
     private Pattern zerosplit = Pattern.compile(zero);
     private Pattern spacesplit = Pattern.compile("^\\s*(\"[^\"]*\"|'[^']*'|\\([^)]*\\)|[^\\s]+)");
@@ -120,10 +120,14 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
      */
     public Protein(long id, String accession, String description, boolean isDecoy, boolean linear, boolean internal, boolean between, String decoyPrefix) {
         this.id = id;
+        // The explicit decoy flag (e.g. the CSV decoy column) is authoritative.
+        // It is set first, because setAccession() strips a decoy prefix only
+        // from decoys: a target whose accession merely looks prefixed (e.g.
+        // the entry names RAN_HUMAN or REV_HV1H2) keeps its accession.
+        this.isDecoy = isDecoy;
         setAccession(accession, decoyPrefix);
         
         this.description = description;
-        this.isDecoy = isDecoy;
         this.linearSupport = linear;
         this.internalSupport = internal;
         this.betweenSupport = between;
@@ -319,40 +323,54 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
      */
     public void setAccession(String a, String decoy_prefix) {
         accession = a;
-        if (decoy_prefix == null) {
-            Matcher ddm = DEFAULT_DECOY_PATTERN.matcher(accession);
-            if (ddm.matches()) {
-                accession = accession.substring(ddm.end());
-                this.isDecoy = true;
+        // an empty or "auto" prefix means auto-detection, as documented;
+        // "none" means decoy accessions carry no prefix: never strip anything
+        boolean neverStrip = false;
+        if (decoy_prefix != null) {
+            decoy_prefix = decoy_prefix.trim();
+            if (decoy_prefix.isEmpty() || decoy_prefix.equalsIgnoreCase("auto")) {
+                decoy_prefix = null;
+            } else if (decoy_prefix.equalsIgnoreCase("none")) {
+                neverStrip = true;
             }
-        } else {
-            if (accession.startsWith(decoy_prefix)) {
-                this.isDecoy = true;
-                accession = accession.substring(decoy_prefix.length());
-            }
-                
         }
-        Matcher m = sptr_regex.matcher(a);
+        // Only decoys lose a decoy prefix, and only once: the decoy flag is set
+        // by the input (isDecoy), not guessed from the accession. Stripping a
+        // target, or stripping twice (REV_RAN_HUMAN -> HUMAN), would break the
+        // target-decoy pairing.
+        boolean strip = this.isDecoy && !neverStrip;
+        boolean stripped = strip && stripDecoyPrefix(decoy_prefix);
+        Matcher m = sptr_regex.matcher(accession);
         if (m.matches()) {
             accession = m.group(1);
             //if (m.groupCount()>1 && m.group(2) != null && m.group(2).trim().length()>0)
             //    this.setName(m.group(2));
         }
 
-        if (decoy_prefix == null) {
-            Matcher ddm = DEFAULT_DECOY_PATTERN.matcher(accession);
-            if (ddm.matches()) {
-                accession = accession.substring(ddm.end());
-                this.isDecoy = true;
-            }
-        } else {
-            if (accession.startsWith(decoy_prefix)) {
-                this.isDecoy = true;
-                accession = accession.substring(decoy_prefix.length());
-            }
-                
+        // the prefix may also sit inside a UniProt header (sp|REV_P12345|NAME)
+        if (strip && !stripped) {
+            stripDecoyPrefix(decoy_prefix);
         }
         this.decoy_complement = null;        
+    }
+
+    /**
+     * Removes a leading decoy prefix from the accession.
+     * @param decoy_prefix explicit prefix, or null for the default patterns
+     * @return true if a prefix was removed
+     */
+    private boolean stripDecoyPrefix(String decoy_prefix) {
+        if (decoy_prefix == null) {
+            Matcher ddm = DEFAULT_DECOY_PATTERN.matcher(accession);
+            if (ddm.lookingAt()) {
+                accession = accession.substring(ddm.end());
+                return true;
+            }
+        } else if (accession.regionMatches(true, 0, decoy_prefix, 0, decoy_prefix.length())) {
+            accession = accession.substring(decoy_prefix.length());
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -502,6 +520,8 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
     public Protein decoyComplement() {
         if (this.decoy_complement == null) {
             this.decoy_complement = new Protein(id, accession, name, description, !isDecoy, linearSupport, internalSupport, betweenSupport);
+            // the accession is already normalised; do not let the constructor parse it again
+            this.decoy_complement.accession = accession;
         }
         return this.decoy_complement;
     }
