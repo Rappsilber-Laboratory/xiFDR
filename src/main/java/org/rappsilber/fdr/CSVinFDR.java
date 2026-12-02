@@ -57,6 +57,8 @@ public class CSVinFDR extends OfflineFDR {
     private Character quote;
     private String forwardPattern = null;
     private String filter = null;
+    double minOrigScore = Double.MAX_VALUE;
+
     public static String[][] DEFAULT_COLUMN_MAPPING=new String[][]{
         {"matchid", "spectrummatchid", "match id", "spectrum match id", "psmid"},
         {"isdecoy", "is decoy", "reverse", "decoy"},
@@ -268,17 +270,24 @@ public class CSVinFDR extends OfflineFDR {
         Integer cscan = getColumn(csv,"scan",true);
         Integer cpsmID = getColumn(csv,"psmid",true);
         int cpep1 = getColumn(csv,"peptide1",false);
-        int cpep2 = getColumn(csv,"peptide2",false);
+        Integer cpep2 = getColumn(csv,"peptide2",true);
         Integer cpep1len = getColumn(csv,"peptide length 1",true);
         Integer cpep2len = getColumn(csv,"peptide length 2",true);
         int cpep1site = getColumn(csv,"peptide link 1",false);
-        int cpep2site = getColumn(csv,"peptide link 2",false);
-        int cpep1decoy = getColumn(csv,"is decoy 1",false);
+        // optional, as peptide2: files with only linear matches don't need them
+        Integer cpep2site = getColumn(csv,"peptide link 2",true);
+        // without decoy columns, decoys are recognised by the accession prefix
+        Integer cpep1decoy = getColumn(csv,"is decoy 1",true);
         Integer cpep2decoy = getColumn(csv,"is decoy 2",true);
+        if (((cpep2decoy == null && cpep1decoy != null && cpep2 != null) || (cpep2decoy != null && cpep1decoy == null)))  {
+            Logger.getLogger(this.getClass().getName()).log(Level.WARNING, "Only one decoy column is given - ignoring them");
+            cpep1decoy = null;
+            cpep2decoy = null;
+        }
         int cprecZ = getColumn(csv,"precursor charge",false);
         int cscore = getColumn(csv,"score",false);
         int caccession1 = getColumn(csv,"accession1",false);
-        int caccession2 = getColumn(csv,"accession2",false);
+        Integer caccession2 = getColumn(csv,"accession2",true);
         Integer cname1 = getColumn(csv,"name1",true);
         Integer cname2 = getColumn(csv,"name2",true);
         Integer cdescription1 = getColumn(csv,"description1",true);
@@ -337,7 +346,6 @@ public class CSVinFDR extends OfflineFDR {
         Pattern cterminalAminoAcids = Pattern.compile("\\."+terminalAminoAcids +"$");
         
         int noPSMID =0;
-        double minscore = Double.MAX_VALUE;
         try {
             while (csv.next()) {
                 lineNumber++;
@@ -346,7 +354,7 @@ public class CSVinFDR extends OfflineFDR {
                 String psmID;
 
                 String pepSeq1 = csv.getValue(cpep1);
-                String pepSeq2 = csv.getValue(cpep2);
+                String pepSeq2 = cpep2 == null ? "": csv.getValue(cpep2);
 
                 // if the sequence looks like K.PEPTIDEK.A assume that the first and 
                 // last aminoacid are leading and trailing aminoacids and not really part of the peptide
@@ -373,9 +381,9 @@ public class CSVinFDR extends OfflineFDR {
                         String key = "Scan: " + csv.getValue(cscan) + " Run: " + csv.getValue(crun);
                         int c= pepSeq1.compareTo(pepSeq2) ;
                         if (c > 0 || (c==0 && site1 > site2) ) {
-                            key=key +" P1_" + csv.getValue(cpep1) + " P2_" + csv.getValue(cpep2) + " " + (int)csv.getDouble(cpep1site) + " " + (int)csv.getDouble(cpep2site);
+                            key=key +" P1_" + csv.getValue(cpep1) + " P2_" + (cpep2 == null ? "": csv.getValue(cpep2)) + " " + (int)csv.getDouble(cpep1site) + " " + (int)csv.getDouble(cpep2site);
                         } else {
-                            key=key +" P1_" + csv.getValue(cpep2) + " P2_" + csv.getValue(cpep1) + " " + (int)csv.getDouble(cpep2site) + " " + (int)csv.getDouble(cpep1site);
+                            key=key +" P1_" + (cpep2 == null ? "": csv.getValue(cpep2)) + " P2_" + csv.getValue(cpep1) + " " + (int)csv.getDouble(cpep2site) + " " + (int)csv.getDouble(cpep1site);
                         }
                         //psmID = PSMIDs.toIntValue(key);
                         psmID = key;
@@ -401,10 +409,11 @@ public class CSVinFDR extends OfflineFDR {
                     peplen2 = (int)csv.getDouble(cpep2len, 0.0);
                 }
 
-                boolean isDecoy1 = csv.getBool(cpep1decoy,false);
-                boolean isDecoy2=  cpep2decoy == null ? false : csv.getBool(cpep2decoy, false);
+                // null: not given - Protein decides from the accession prefix
+                Boolean isDecoy1 = cpep1decoy == null || csv.isMissing(cpep1decoy) ? null : csv.getBool(cpep1decoy, false);
+                Boolean isDecoy2 = cpep2decoy == null || csv.isMissing(cpep2decoy) ? null : csv.getBool(cpep2decoy, false);
                 int charge = (int)csv.getDouble(cprecZ);
-                Double score = csv.getDouble(cscore);
+                Double score = scorePValueScale(csv.getDouble(cscore));
                 String saccession1 = csv.getValue(caccession1);
                 String sname1 = csv.getValue(cname1);
                 String sdescription1 = csv.getValue(cdescription1);
@@ -430,18 +439,22 @@ public class CSVinFDR extends OfflineFDR {
 
                 // how to split up the score
                 
-                double scoreRatio = (4.0/5.0+(peplen1/(peplen1+peplen2)))/2;
+                double scoreRatio = Double.isNaN(csv.getDouble(cscoreratio)) ? (4.0/5.0+(peplen1/(double)(peplen1+peplen2)))/2 : csv.getDouble(cscoreratio);
                 scoreRatio = csv.getDouble(cscoreratio, scoreRatio);
-                Double peptide1score = csv.getDouble(cPepScore1);
-                Double peptide2score = csv.getDouble(cPepScore2);
+                // explicit peptide scores are inverted like the match score (NaN - not given - stays NaN)
+                Double peptide1score = scorePValueScale(csv.getDouble(cPepScore1));
+                Double peptide2score = scorePValueScale(csv.getDouble(cPepScore2));
+                if (Double.isNaN(csv.getDouble(cscoreratio)) && peptide1score != null && !Double.isNaN(peptide1score)) {
+                    if (peptide2score != null && !Double.isNaN(peptide2score)) {
+                        scoreRatio = peptide1score/(peptide1score + peptide2score);
+                    }
+                }
                 
                 if (Double.isNaN(peptide1score) && Double.isNaN(csv.getDouble(cscoreratio))) {
                     Double p1c = csv.getDouble(cPep1Coverage);
                     Double p2c = csv.getDouble(cPep2Coverage);
                     if (p1c != null && p2c != null && p1c + p2c > 0) {
-                        scoreRatio = (p1c) / (p1c + p2c + 1);
-                    } else {
-                        scoreRatio =(4.0/5.0+(peplen1/(peplen1+peplen2)))/2;
+                        scoreRatio = 0.5 +  0.45 * ((p1c - p2c) / (p1c + p2c));
                     }
                     
                 }
@@ -508,6 +521,7 @@ public class CSVinFDR extends OfflineFDR {
                                 accessions1[p1], descriptions1[p1], accessions2[p2],
                                 descriptions2[p2], ipeppos1[p1], ipeppos2[p2], 
                                 peptide1score, peptide2score, negativeCase,crosslinker,run,scan);
+                        psm.setScoreRatio(scoreRatio);
                         psm.setCrosslinkerModMass(crosslinkerMass);
                         if (positiveCase != null) {
                             psm.setPositiveGrouping(positiveCase);
@@ -613,17 +627,18 @@ public class CSVinFDR extends OfflineFDR {
                 for (int c : forwardCols) {
                     psm.addOtherInfo(header[c], csv.getValue(c));
                 }
-                if (psm.getScore() < minscore)
-                    minscore = psm.getScore();
+                if (psm.getOriginalScore() < minOrigScore)
+                    minOrigScore = psm.getOriginalScore();
                 
                 psm.setSearchID(search_id);
                 psm.addOtherInfo("peptide1 score", peptide1score);
-                psm.addOtherInfo("peptide2 score", peptide1score);
+                psm.addOtherInfo("peptide2 score", peptide2score);
                 
             }
-            if (minscore< 0)
-                for (PSM p : allPSMs)
-                    p.setScore(p.getScore()-minscore+1);
+            if (minOrigScore< 0)
+                for (PSM p : allPSMs) {
+                    p.setScore(p.getOriginalScore()-minOrigScore+1);
+                }
             return true;
         } catch (Exception ex) {
             Logger.getLogger(this.getClass().getName()).log(Level.SEVERE,"Unexecpted exception while parsing line " + lineNumber, ex);
@@ -711,7 +726,7 @@ public class CSVinFDR extends OfflineFDR {
     }
 
     public static String ownArgList() {
-        return "--map=col:name,col:name --delimiter= --quote= --inputlocale=  csv-file1 csv-file2 --decoy-prefix";
+        return "--map=col:name,col:name --delimiter= --quote= --inputlocale=  csv-file1 csv-file2";
     }
     
     public String argDescription() {
@@ -726,17 +741,19 @@ public class CSVinFDR extends OfflineFDR {
                 + "                             scan (optional)\n"
                 + "                             psmid (optional)\n"
                 + "                             peptide1\n"
-                + "                             peptide2\n"
+                + "                             peptide2 (optional)\n"
                 + "                             peptide length 1 (optional)\n"
                 + "                             peptide length 2 (optional)\n"
                 + "                             peptide link 1\n"
-                + "                             peptide link 2\n"
-                + "                             is decoy 1\n"
-                + "                             is decoy 2\n"
+                + "                             peptide link 2 (optional)\n"
+                + "                             is decoy 1 (optional)\n"
+                + "                             is decoy 2 (optional)\n"
+                + "                             (if not given: decided by the\n"
+                + "                             decoy prefix of the accession)\n"
                 + "                             precursor charge\n"
                 + "                             score\n"
                 + "                             accession1\n"
-                + "                             accession2\n"
+                + "                             accession2 (optional)\n"
                 + "                             description1 (optional)\n"
                 + "                             description2 (optional)\n"
                 + "                             peptide position 1\n"
@@ -764,8 +781,7 @@ public class CSVinFDR extends OfflineFDR {
                 + "                         delimiter needs to be in quotes\n"
                 + "--filter                 text filter for what rows to read in. E.g.:\n"
                 + "                         \"[crosslinker] = 'BS3' AND [Charge] >= 4\"\n"
-                + "--decoy-prefix           prefix used to denote decoy accessions\n"
-                + "                         if empty RAN_, REV_ and DECOY: are tried\n";
+                ;
         
     }
     
@@ -777,8 +793,13 @@ public class CSVinFDR extends OfflineFDR {
         argv = super.parseArgs(argv, setings);
         
         for (String arg : argv) {
-            if (arg.toLowerCase().startsWith("--map=")) {
-                String mappings=arg.substring(6);
+            // option names are case-insensitive; values keep their case
+            int eqIndex = arg.indexOf("=");
+            boolean hasValue = eqIndex > 0;
+            String argName = (hasValue ? arg.substring(0, eqIndex) : arg).toLowerCase();
+            String argValue = hasValue ? arg.substring(eqIndex + 1) : null;
+            if (hasValue && argName.contentEquals("--map")) {
+                String mappings=argValue;
                 String[] mappairs = mappings.split(",");
 
                 if (commandLineColumnMapping == null)
@@ -787,10 +808,10 @@ public class CSVinFDR extends OfflineFDR {
                 for (String mp : mappairs){ 
                     commandLineColumnMapping.add(mp.split(":"));
                 }
-            } else if(arg.toLowerCase().startsWith("--forward=")) {
-                forwardPattern=arg.substring("--forward=".length());
-            } else if(arg.toLowerCase().startsWith("--quote=")) {
-                String quotechar=arg.substring("--quote=".length());
+            } else if(hasValue && argName.contentEquals("--forward")) {
+                forwardPattern=argValue;
+            } else if(hasValue && argName.contentEquals("--quote")) {
+                String quotechar=argValue;
                 Character q;
                 if (quotechar.contentEquals("\\t")) {
                     quotechar="\t";
@@ -801,8 +822,8 @@ public class CSVinFDR extends OfflineFDR {
                     System.exit(-1);
                 }
                 quote = quotechar.charAt(0);
-            } else if(arg.toLowerCase().startsWith("--delimiter=")) {
-                String delchar=arg.substring("--delimiter=".length());
+            } else if(hasValue && argName.contentEquals("--delimiter")) {
+                String delchar=argValue;
                 Character d;
                 if (delchar.contentEquals("\\t")) {
                     delchar="\t";
@@ -813,20 +834,15 @@ public class CSVinFDR extends OfflineFDR {
                     System.exit(-1);
                 }
                 delimiter = delchar.charAt(0);
-            } else if(arg.toLowerCase().startsWith("--inputlocale=")) {
-                String locale=arg.substring("--inputlocale=".length());
+            } else if(hasValue && argName.contentEquals("--inputlocale")) {
+                String locale=argValue;
                 if (!CSVinFDR.this.setInputLocale(locale)) {
                     Logger.getLogger(CSVinFDR.class.getName()).log(Level.SEVERE, "could not set the locale "+ locale);
                     System.exit(-1);
                 }
-            } else if(arg.toLowerCase().startsWith("--filter=")) {
-                this.filter = arg.substring("--filter=".length());
-            } else if(arg.toLowerCase().startsWith("--decoy-prefix=")) {
-                String prefix = arg.substring("--decoy-prefix=".length());
-                if (!prefix.toLowerCase().trim().contentEquals("auto")) {
-                    Protein.DECOY_PREFIX = prefix;
-                }
-            } else if(arg.toLowerCase().contentEquals("--help")) {
+            } else if(hasValue && argName.contentEquals("--filter")) {
+                this.filter = argValue;
+            } else if(!hasValue && argName.contentEquals("--help")) {
                 printUsage();
                 System.exit(0);
             }  else {

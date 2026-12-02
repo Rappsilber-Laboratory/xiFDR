@@ -140,7 +140,7 @@ public class Xi2Xi1Config extends AbstractRunConfig{
          */
         public Xi2Crosslinker(Map m) {
             this.name = m.get("name").toString();
-            this.mass = (Double) m.get("mass");
+            this.mass = ((Number) m.get("mass")).doubleValue();
             Object s = m.get("specificity");
             if (s instanceof String) {
                 this.specificity[0] = new String[] {s.toString()};
@@ -190,7 +190,7 @@ public class Xi2Xi1Config extends AbstractRunConfig{
             }
             sb.append(";SECONDLINKEDAMINOACIDS:");
             first = true;
-            for (String aa: this.specificity[0]) {
+            for (String aa: this.specificity[1]) {
                 if (first) {
                     first = false;
                     sb.append(aa);
@@ -236,7 +236,7 @@ public class Xi2Xi1Config extends AbstractRunConfig{
                 this.specificity[0] = m.get("specificity").toString();
             }
             if (m.containsKey("mass"))
-                mass = (Double) m.get("mass");
+                mass = ((Number) m.get("mass")).doubleValue();
             else
                 mass = Composition.formula2mass(m.get("composition").toString());
             

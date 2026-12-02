@@ -1,2 +1,5 @@
 /target/
 /logs/
+/old_src/
+/docs/superpowers/
+/.superpowers/

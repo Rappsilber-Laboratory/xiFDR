@@ -65,6 +65,7 @@ public class PSM extends AbstractFDRElement<PSM> {
     /** overall score of this pair */
     private double origScore;
     private Double score=null; 
+    private Double scoreRatio = null;
     /** top-score per charge state */
     private byte charge = 0;
     /**
@@ -508,7 +509,13 @@ public class PSM extends AbstractFDRElement<PSM> {
      */
     public void setScore(double score) {
         this.score = score;
+        if (scoreRatio != null) {
+            this.peptide1Score = this.score * scoreRatio;
+            this.peptide2Score = this.score * (1- scoreRatio);
+        }
     }
+    
+    
     
     /**
      * @return the precursor charge state of the PSM
@@ -531,7 +538,15 @@ public class PSM extends AbstractFDRElement<PSM> {
     }
 
     public double getPeptide2Score() {
-        return peptide1Score;
+        return peptide2Score;
+    }
+
+    public void setPeptide1Score(double score) {
+        peptide1Score  = score;
+    }
+
+    public void setPeptide2Score(double score) {
+        peptide2Score  = score;
     }
     
     /**
@@ -1411,6 +1426,20 @@ public class PSM extends AbstractFDRElement<PSM> {
      */
     public void setAutoValidated(boolean isAutoValidated) {
         this.isAutoValidated = isAutoValidated;
+    }
+
+    /**
+     * @return the scoreRatio
+     */
+    public Double getScoreRatio() {
+        return scoreRatio;
+    }
+
+    /**
+     * @param scoreRatio the scoreRatio to set
+     */
+    public void setScoreRatio(Double scoreRatio) {
+        this.scoreRatio = scoreRatio;
     }
     
 }

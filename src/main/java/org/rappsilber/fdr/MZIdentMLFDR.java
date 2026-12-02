@@ -336,7 +336,7 @@ public class MZIdentMLFDR extends OfflineFDR {
                             if (cvParam.getAccession().contentEquals(getPSMScore()) || 
                                     cvParam.getName().contentEquals(getPSMScore()) || 
                                     (score == null &&  cvParam.getName().toLowerCase().endsWith(":" + getPSMScore().toLowerCase()))) {
-                                score = Double.parseDouble(cvParam.getValue());
+                                score = scorePValueScale(Double.parseDouble(cvParam.getValue()));
                                 psmScores.put(sii, score);
                                 scoreFound =true;
                             }
@@ -399,7 +399,7 @@ public class MZIdentMLFDR extends OfflineFDR {
                     }
                     
                     DBSequence seq = dbSequenceIdHashMap.get(seqref);
-                    String acc = seq.getAccession();
+                    String acc = seq.getAccession().replaceAll("^DECOY:", "");
                     String desc = seq.getName();
                     Double score = psmScores.get(sii);
                     if (score == null)
@@ -410,18 +410,19 @@ public class MZIdentMLFDR extends OfflineFDR {
                     if ( pepev.isIsDecoy())
                         linearDecoys = true;
                     
-                    
+                    PSM psm = null;
                     if (linkPositions.size() > 0) {
                         if (linkPositions.size() == 2) {
-                            addMatch(sii.getId(), pepSeq, null, pep.getPeptideSequence().length(), 0, linkPositions.get(0), linkPositions.get(1), pepev.isIsDecoy(), false, sii.getChargeState(),score, acc, desc, null, null, pepstart, pepstart, score,0, null);
+                            psm = addMatch(sii.getId(), pepSeq, null, pep.getPeptideSequence().length(), 0, linkPositions.get(0), linkPositions.get(1), pepev.isIsDecoy(), false, sii.getChargeState(),score, acc, desc, null, null, pepstart, pepstart, score,0, null);
                         } else {
                             System.err.println(sii.getId() + ": Currently only loop links with exactly two links within the peptide are supported - will add this match as linear (non-cross-linked) match");
                             Logger.getLogger(this.getClass().getName()).log(Level.WARNING, "{0}Currently only loop links with exactly two links within the peptide are supported - will add this match as linear (non-cross-linked) match", sii.getId());
-                            addMatch(sii.getId(), pepSeq, null, pep.getPeptideSequence().length(), 0, -1, -1, pepev.isIsDecoy(), false, sii.getChargeState(),score, acc, desc, null, null, pepstart, pepstart, score,0, null);
+                            psm = addMatch(sii.getId(), pepSeq, null, pep.getPeptideSequence().length(), 0, -1, -1, pepev.isIsDecoy(), false, sii.getChargeState(),score, acc, desc, null, null, pepstart, pepstart, score,0, null);
                         }
                     } else {
-                        addMatch(sii.getId(), pepSeq, null, pep.getPeptideSequence().length(), 0, -1, -1, pepev.isIsDecoy(), false, sii.getChargeState(),score, acc, desc, null, null, pepstart, pepstart, score,0, null);
+                        psm = addMatch(sii.getId(), pepSeq, null, pep.getPeptideSequence().length(), 0, -1, -1, pepev.isIsDecoy(), false, sii.getChargeState(),score, acc, desc, null, null, pepstart, pepstart, score,0, null);
                     }
+                    psm.setScoreRatio(1.0);
                     
                 }
             }
@@ -489,35 +490,44 @@ public class MZIdentMLFDR extends OfflineFDR {
 //                        int pepend2 = pepev2.getEnd();
                         
                         DBSequence seq1 = dbSequenceIdHashMap.get(seqref1);
-                        String acc1 = seq1.getAccession();
+                        String acc1 = seq1.getAccession().replaceAll("^DECOY:", "");
                         String desc1 = seq1.getName();
                         Double score1 = psmScores.get(sii1);
                         DBSequence seq2 = dbSequenceIdHashMap.get(seqref2);
-                        String acc2 = seq2.getAccession();
+                        String acc2 = seq2.getAccession().replaceAll("^DECOY:", "");
                         String desc2 = seq2.getName();
                         Double score2 = psmScores.get(sii2);
+                        if (score2 == null) {
+                            score2 = score1;
+                        } else if (score1 == null) {
+                            score1 = score2;
+                        }
                         //boolean isDecoy = seq.getSearchDatabase().
                         double score  = 0;
                         double peptide1score = 0;
                         double peptide2score = 0;
                         double scoreRatio = 0;
-                        if (score1 == score2)  {
-                            score  = score1;
-                            scoreRatio = (4/5+pepSeq1.length()/pepSeq2.length())/2;
-                            peptide1score = score *scoreRatio;
-                            peptide1score = score * (1-scoreRatio);
-                        } else  {
-                            // @TODO need to change that
-                            score  = score1+score2;
-                            peptide1score = score1;
-                            peptide2score = score2;
+                        if (score1 != null) {
+                            if (score1.equals(score2))  {
+                                score  = score1;
+                                scoreRatio = (4.0/5.0 + ((double)pepSeq1.length())/(pepSeq1.length() + pepSeq2.length()))/2;
+                                peptide1score = score * scoreRatio;
+                                peptide2score = score * (1 - scoreRatio);
+                            } else  {
+                                // @TODO need to change that
+                                score  = score1+score2;
+                                peptide1score = score1;
+                                peptide2score = score2;
+                                scoreRatio = score1 / (score1 + score2);
+                            }
                         }
 
                         if (pepev1.isIsDecoy() || pepev2.isIsDecoy())
                             crosslinkedDecoys = true;
                         
                         countCrosslinkedPSM++;
-                        addMatch(sii1.getId(), pepSeq1, pepSeq2, pep1.getPeptideSequence().length(), pep2.getPeptideSequence().length(), peplinksite1, peplinksite2, pepev1.isIsDecoy(), pepev2.isIsDecoy(), sii1.getChargeState(),score, acc1, desc1, acc2, desc2, pepstart1, pepstart2, peptide1score, peptide2score, null);
+                        PSM psm = addMatch(sii1.getId(), pepSeq1, pepSeq2, pep1.getPeptideSequence().length(), pep2.getPeptideSequence().length(), peplinksite1, peplinksite2, pepev1.isIsDecoy(), pepev2.isIsDecoy(), sii1.getChargeState(),score, acc1, desc1, acc2, desc2, pepstart1, pepstart2, peptide1score, peptide2score, null);
+                        psm.setScoreRatio(scoreRatio);
                     }
                     
                 }
@@ -667,11 +677,16 @@ public class MZIdentMLFDR extends OfflineFDR {
         argv = super.parseArgs(argv, settings);
 
         for (String arg : argv) {
-            if (arg.toLowerCase().startsWith("--mzid-score=")) {
-                setPSMScore(arg.substring("--mzid-score=".length()));
-            } else if (arg.toLowerCase().contentEquals("--passthreshold-only")) {
+            // option names are case-insensitive; values keep their case
+            int eqIndex = arg.indexOf("=");
+            boolean hasValue = eqIndex > 0;
+            String argName = (hasValue ? arg.substring(0, eqIndex) : arg).toLowerCase();
+            String argValue = hasValue ? arg.substring(eqIndex + 1) : null;
+            if (hasValue && argName.contentEquals("--mzid-score")) {
+                setPSMScore(argValue);
+            } else if (!hasValue && argName.contentEquals("--passthreshold-only")) {
                 passThresholdOnly = true;
-            } else if (arg.toLowerCase().contentEquals("--help")) {
+            } else if (!hasValue && argName.contentEquals("--help")) {
                 printUsage();
                 System.exit(0);
             } else {

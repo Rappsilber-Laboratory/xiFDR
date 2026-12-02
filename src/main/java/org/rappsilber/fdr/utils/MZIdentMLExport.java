@@ -156,7 +156,9 @@ public class MZIdentMLExport {
             name2Enzyme.put(e[1].toLowerCase().replace(" ", "").replace("_", "").replace("-", ""),e);
         }
     }
-
+    /** The ids of the DBSequences are this followed by the accession - with "decoy" in between for decoys */
+    private static final String DBSEQUENCE_ID_PREFIX = "dbseq_";
+    
     OfflineFDR fdr;
     FDRResult fdrResult;
     /**
@@ -603,7 +605,6 @@ public class MZIdentMLExport {
             // Get the next spectrum.
 //            Spectrum spectrum = iter.next();
             PSM f = psms.get(0);
-            int spectrumNumber = Integer.parseInt(f.getScan());//note: spectrum number seems to be a sequential index. For the spectrum number as found in xtandem file use spectrumId
             String run = f.getRun();
 
             /**
@@ -752,7 +753,7 @@ public class MZIdentMLExport {
                                 mod.getCvParam().add(xlModParam);
                                 mod.getCvParam().addAll(stubs);
                                 mzidPep.getModification().add(mod);
-                                link = pp.getPeptideLinkSite(pi+1);
+                                link = pp.getPeptideLinkSite(pi+1) - 1;
                                 mod = getCrosslinkerReceptorModification(link, 0, fragmentIsMono);
                                 xlModParam = new CvParam();
                                 xlModParam.setAccession(getCrosslinkedAcceptorModAcc());
@@ -863,12 +864,12 @@ public class MZIdentMLExport {
                     HashMap<org.rappsilber.fdr.entities.Protein, HashSet<Integer>> protPositions = pep.getPositions();
                     for (org.rappsilber.fdr.entities.Protein prot : protPositions.keySet())  {
                         String protKey =  (prot.isDecoy() ? "decoy" : "") + prot.getAccession();
-                        String dbSeqId = "dbseq_" + protKey;
+                        String dbSeqId = DBSEQUENCE_ID_PREFIX + protKey;
                         DBSequence dbSeq = foundProts.get(protKey);
                         if (dbSeq == null) {
                             dbSeq = new DBSequence();
                             foundProts.put(protKey, dbSeq);
-                            dbSeq.setAccession(prot.getAccession());
+                            dbSeq.setAccession((prot.isDecoy() ? "DECOY:" : "") + prot.getAccession());
                             if (prot.isDecoy()) {
                                 dbSeq.setName("decoy");
                             } else {

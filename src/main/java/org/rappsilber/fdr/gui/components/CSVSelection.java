@@ -177,20 +177,20 @@ public class CSVSelection extends javax.swing.JPanel implements Iterable<CsvPars
                 {"peak list index",  Boolean.TRUE, "an index for the spectrum within the file(needed for mzML export)", null},
                 {"rank",  Boolean.TRUE, "The rank of the PSM (e.g. 1=best match for a spectrum ;2 second best ...)", null},
                 {"peptide1", null, "sequence of the first peptide", null},
-                {"peptide2", null, "sequence of the second peptide", null},
+                {"peptide2", Boolean.TRUE, "sequence of the second peptide", null},
                 {"peptide length 1",  Boolean.TRUE, "length (in amino acids) of the first peptide", null},
                 {"peptide length 2",  Boolean.TRUE, "length (in amino acids) of the second peptide", null},
                 {"peptide link 1", null, "which residue of the first peptide does the cross-linker attach to", null},
-                {"peptide link 2", null, "which residue of the second peptide does the cross-linker attach to", null},
-                {"is decoy 1", null, "is the first peptide from the decoy database", null},
-                {"is decoy 2", null, "is the second peptide from the decoy database", null},
+                {"peptide link 2", Boolean.TRUE, "which residue of the second peptide does the cross-linker attach to", null},
+                {"is decoy 1", Boolean.TRUE, "is the first peptide from the decoy database (if not given: decided by the decoy prefix of the accession)", null},
+                {"is decoy 2", Boolean.TRUE, "is the second peptide from the decoy database (if not given: decided by the decoy prefix of the accession)", null},
                 {"precursor charge", null, "charge state of the precursor ion", null},
                 {"score",  Boolean.TRUE, "score of the spectrum match", null},
                 {"score ratio",  Boolean.TRUE, "if there is a joined score given for the match how to separate the score for cases where each peptide individually has to be considered (only affects protein fdr)", null},
                 {"peptide1 score",  Boolean.TRUE, "a score for the first peptide", null},
                 {"peptide2 score",  Boolean.TRUE, "a score for the second peptide", null},
                 {"accession1", null, "protein accession number(s) for the source of the first peptide", null},
-                {"accession2", null, "protein accession number(s) for the source of the second peptide", null},
+                {"accession2", Boolean.TRUE, "protein accession number(s) for the source of the second peptide", null},
                 {"name1",  Boolean.TRUE, "name of the first protein", null},
                 {"name2",  Boolean.TRUE, "name of the second protein", null},
                 {"description1",  Boolean.TRUE, "description of the first protein", null},
@@ -909,7 +909,7 @@ public class CSVSelection extends javax.swing.JPanel implements Iterable<CsvPars
         jLabel28.setText("Language");
 
         txtDecoyPrefix.setText("auto");
-        txtDecoyPrefix.setToolTipText("<html><body><p>In order to accurately match decoy proteins to their corresponding target proteins, <br/>it's important to remove any prefix included in the accession numbers for the decoys.<br/> \nFailing to do so can prevent proper assignment of target-decoy matches as self-links, resulting in false FDR estimates.\u0000<br/></p><p>\nBy default REV_, REVERSE_, DECOY_, DECOY:, RANDOM_, and RAN_ are recognised.</p></body></html>");
+        txtDecoyPrefix.setToolTipText("<html><body><p>In order to accurately match decoy proteins to their corresponding target proteins, <br/>it's important to remove any prefix included in the accession numbers for the decoys.<br/>Failing to do so can prevent proper assignment of target-decoy matches as self-links, resulting in false FDR estimates.<br/></p><p>By default REV_, REVERSE_, DECOY_, DECOY:, RANDOM_, RAN_ and SHUFFLE_ are recognised.<br/>Enter none if decoy accessions carry no prefix.</p></body></html>");
 
         jLabel3.setText("decoy prefix:");
 
@@ -1072,6 +1072,9 @@ public class CSVSelection extends javax.swing.JPanel implements Iterable<CsvPars
         boolean scoreSelected = false;
         boolean peptide1ScoreSelected = false;
         boolean peptide2ScoreSelected = false;
+        boolean decoy1Selected = false;
+        boolean decoy2Selected = false;
+        boolean peptide2selected = false;
         boolean psmidSelected = false;
         boolean runSelected = false;
         boolean scanSelected = false;
@@ -1100,10 +1103,31 @@ public class CSVSelection extends javax.swing.JPanel implements Iterable<CsvPars
             if (tm.getValueAt(r, 0).toString().contentEquals("psmid") && tm.getValueAt(r, 3) != optionalColumn) {
                 psmidSelected = true;
             }
+            if (tm.getValueAt(r, 0).toString().contentEquals("peptide2") && tm.getValueAt(r, 3) != optionalColumn) {
+                peptide2selected = true;
+            }
+            if (tm.getValueAt(r, 0).toString().contentEquals("is decoy 1") && tm.getValueAt(r, 3) != optionalColumn) {
+                decoy1Selected = true;
+            }
+            if (tm.getValueAt(r, 0).toString().contentEquals("is decoy 2") && tm.getValueAt(r, 3) != optionalColumn) {
+                decoy2Selected = true;
+            }
         }
         if (!(scoreSelected || (peptide1ScoreSelected && peptide2ScoreSelected))) {
             JOptionPane.showMessageDialog(this, "At least a PSM-level-score (Score-column) \n"
                     + "or two peptide scores for a PSM is required.", "Missing Column", JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+        if (peptide2selected && (decoy1Selected && ! decoy2Selected) ) {
+            JOptionPane.showMessageDialog(this, "Two peptide columns but only one decoy colum selected\n", "Missing Column", JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+        if (!decoy1Selected && decoy2Selected ) {
+            JOptionPane.showMessageDialog(this, "Only decoy 2 colum selected\n", "Missing Column", JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+        if (!peptide2selected && decoy2Selected ) {
+            JOptionPane.showMessageDialog(this, "decoy2 selected but no peptide 2 selected\n", "Missing Column", JOptionPane.WARNING_MESSAGE);
             return false;
         }
         return true;
@@ -1111,8 +1135,8 @@ public class CSVSelection extends javax.swing.JPanel implements Iterable<CsvPars
     
     public String getDecoyPrefix() {
         String prefix = txtDecoyPrefix.getText();
-        if (prefix != null && prefix.trim().toLowerCase().contentEquals("auto")) {
-            prefix = null;
+        if (prefix == null || (prefix.trim().toLowerCase().contentEquals("auto") || prefix.trim().isEmpty())) {
+            return null;
         }
         return prefix;
     }

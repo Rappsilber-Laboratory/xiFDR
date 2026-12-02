@@ -215,7 +215,15 @@ public class FDRResultLevel<T extends FDRSelfAdd>  implements Iterable<T> {
                 throw new UnsupportedOperationException("Not supported yet."); //To change body of generated methods, choose Tools | Templates.
             }
         };
-
+    }
+    
+    public Iterable<T> filtered() {
+        return new Iterable<T>() {
+            @Override
+            public Iterator<T> iterator() {
+                return filteredIterator();
+            }
+        };
     }
     
     public boolean filteredContains(T e)  {

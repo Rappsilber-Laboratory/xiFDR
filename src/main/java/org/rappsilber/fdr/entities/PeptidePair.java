@@ -430,7 +430,7 @@ public class PeptidePair extends AbstractFDRElement<PeptidePair> {//implements C
         int prot2size = prot2.size();
         for (Protein p : prot2) {
             if (p.equals(prot)) {
-                score += peptide1score * peptide1score / prot2size;
+                score += peptide2score * peptide2score / prot2size;
                 break;
             }
         }

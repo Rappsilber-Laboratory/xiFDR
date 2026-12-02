@@ -1,11 +1,38 @@
-2.4.3: command-line mzIdentML input, per-input-type usage, Add-Opens manifest
-* Rename MZIdentXLFDR to MZIdentMLFDR (GUI updated accordingly)
+
+2.4.3
+
 * MZIdentMLFDR can now run from the command line:
    * --mzid-score=X selects the score used for FDR calculation
    * --passthreshold-only only reads matches flagged passThreshold
 * CommandLine sends .mzid/.mzidentml inputs to MZIdentMLFDR and rejects mixing CSV and mzIdentML inputs
 * jar-with-dependencies manifest gets Add-Opens for java.base/sun.reflect.annotation, java.lang and java.util.jmzidentml rewrites @XmlSchema annotation internals when reading mzIdentML, which fails on Java 16+ without it.
 * BugFix: passthreshold-only only filtered on linear CSMs
+* CSV input: peptide2, peptide link 2, accession2 and the decoy columns are now optional. Without decoy columns, decoys are recognised by the accession prefix
+* --decoy-prefix= now works for all input types (--decoyprefix= is still accepted). Values: auto (default), none (decoy accessions have no prefix) or the prefix
+* DECOY_ and DECOY: added to the default decoy prefixes; an explicit prefix is matched case-insensitively
+* Decoy prefixes are only removed from decoys, and only once (e.g. the target RAN_HUMAN stays RAN_HUMAN)
+* Peptide scores follow changes of the match score (shift for negative scores, normalisation, combination with delta score), keeping the original split between the peptides
+* Lower-is-better scores are converted when read, including explicit peptide scores in CSV
+* Score split by coverage is now 0.5 +/- 0.45*(c1-c2)/(c1+c2) for CSV and DB input
+* Default CSV score split now depends on the peptide lengths (before, integer division always gave 40:60)
+* Several CSV files on the command line now share one shift for negative scores
+* Crosslinks of protein groups that fail the validity check are no longer reported
+* mzIdentML export: decoy protein accessions start with DECOY: (names stay decoy); the prefix is removed again when reading mzIdentML
+* Command line: option names are case-insensitive; flags must be given without a value; options that need a value must have one
+* Command line: FDR output digits are derived from the decimals of the given FDRs; an FDR range needs exactly from,to,step
+* xiFDR.bat starts the newest xiFDR jar in its folder
+* Rename MZIdentXLFDR to MZIdentMLFDR (GUI updated accordingly)
+* BugFix: default decoy prefixes were not removed (regression in 2.4.2), so target-decoy matches of a protein with its own decoy were counted as between
+* BugFix: both proteins of a crosslink were scored with the score of peptide 1
+* BugFix: reported FDR was 0 when only DD matches were left, which hid negative FDRs and FDRs of overlapping self links
+* BugFix: mzIdentML input added up equal crosslink scores and gave peptide 2 no score
+* BugFix: GUI with several input files could assign peptide scores to the wrong peptide
+* BugFix: CSV output column "peptide2 score" contained the score of peptide 1
+* BugFix: xiVIEW CSV header contained run columns without values
+* BugFix: --csvcharset= and --validitymindecoy= were not recognised; --validitymindecoy= no longer switches off the validity checks; help listed --validitycheck instead of --validitychecks
+* BugFix: mzIdentML export: acceptor position of loop links was one too high; non-numeric scans stopped the export
+* BugFix: xi2 config: second crosslinker specificity was replaced by the first one; integer masses caused a ClassCastException
+* BugFix: peak lists: decimals in MGF titles caused a NumberFormatException, scans were not escaped in the regular expression, the first spectrum was ignored and files were not closed
 
 2.4.2
 

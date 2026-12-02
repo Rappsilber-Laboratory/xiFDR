@@ -792,7 +792,7 @@ public class FDRGUI extends javax.swing.JFrame {
                             if (i.index == -1) {
                                 ambiguousPeakListEntry.value++;
                                 break;
-                            } else if ( i.index > 0) {
+                            } else if ( i.index >= 0) {
                                 setExperimentalPSMValues(p, pl, i);
                                 break;
                             }
@@ -807,7 +807,7 @@ public class FDRGUI extends javax.swing.JFrame {
                                 if (i.index == -1) {
                                     ambiguousPeakListEntry.value++;
                                     break;
-                                } else if ( i.index > 0) {
+                                } else if ( i.index >= 0) {
                                     setExperimentalPSMValues(p, pl, i);
                                     break;
                                 }
@@ -823,10 +823,12 @@ public class FDRGUI extends javax.swing.JFrame {
                         String name = pl.getParsedFile().getName();
                         if (name.contentEquals(p.getPeakListName())) {
                             i = pl.findScanIndex(p.getRun(), p.getScan());
+                            if (i == null)
+                                continue;
                             if (i.index == -1) {
                                 ambiguousPeakListEntry.value++;
                                 break;
-                            } else if ( i.index > 0) {
+                            } else if ( i.index >= 0) {
                                 setExperimentalPSMValues(p, pl, i);
                             }
                         }
@@ -939,7 +941,8 @@ public class FDRGUI extends javax.swing.JFrame {
                 }
                 if (forwardPattern != null && !forwardPattern.isEmpty())
                     nextfdr.setForwardPattern(forwardPattern);
-
+                // same peptide/protein instances (and ids) for all files, so they can be compared with ==
+                nextfdr.shareRegistriesWith(ofdr);
 
                 if (!addCSV(nextfdr, ofdr, csv,filter)) {
                     return null;
