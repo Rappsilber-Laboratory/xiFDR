@@ -381,9 +381,9 @@ public class CSVinFDR extends OfflineFDR {
                         String key = "Scan: " + csv.getValue(cscan) + " Run: " + csv.getValue(crun);
                         int c= pepSeq1.compareTo(pepSeq2) ;
                         if (c > 0 || (c==0 && site1 > site2) ) {
-                            key=key +" P1_" + csv.getValue(cpep1) + " P2_" + (cpep2 == null ? "": csv.getValue(cpep2)) + " " + (int)csv.getDouble(cpep1site) + " " + (int)csv.getDouble(cpep2site);
+                            key=key +" P1_" + csv.getValue(cpep1) + " P2_" + (cpep2 == null ? "": csv.getValue(cpep2)) + " " + (int)csv.getDouble(cpep1site) + (cpep2site == null ? "" : " " + (int)csv.getDouble(cpep2site));
                         } else {
-                            key=key +" P1_" + (cpep2 == null ? "": csv.getValue(cpep2)) + " P2_" + csv.getValue(cpep1) + " " + (int)csv.getDouble(cpep2site) + " " + (int)csv.getDouble(cpep1site);
+                            key=key +" P1_" + (cpep2 == null ? "": csv.getValue(cpep2)) + " P2_" + csv.getValue(cpep1) + " " + (cpep2site == null ? "" : (int)csv.getDouble(cpep2site) + " ") + (int)csv.getDouble(cpep1site);
                         }
                         //psmID = PSMIDs.toIntValue(key);
                         psmID = key;

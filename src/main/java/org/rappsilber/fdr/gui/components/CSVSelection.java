@@ -1119,11 +1119,11 @@ public class CSVSelection extends javax.swing.JPanel implements Iterable<CsvPars
             return false;
         }
         if (peptide2selected && (decoy1Selected && ! decoy2Selected) ) {
-            JOptionPane.showMessageDialog(this, "Two peptide columns but only one decoy colum selected\n", "Missing Column", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Two peptide columns but only one decoy column selected", "Missing Column", JOptionPane.WARNING_MESSAGE);
             return false;
         }
         if (!decoy1Selected && decoy2Selected ) {
-            JOptionPane.showMessageDialog(this, "Only decoy 2 colum selected\n", "Missing Column", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Only decoy 2 column selected", "Missing Column", JOptionPane.WARNING_MESSAGE);
             return false;
         }
         if (!peptide2selected && decoy2Selected ) {
