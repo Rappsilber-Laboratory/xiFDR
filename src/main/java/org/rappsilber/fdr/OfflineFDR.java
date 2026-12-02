@@ -626,16 +626,45 @@ public abstract class OfflineFDR {
         allPSMs.addAll(other.allPSMs);
     }
 
+    /**
+     * Makes this instance use the registries of another one: peptides,
+     * proteins, the peptide and protein ids, runs and cross-linkers.
+     * <p>Peptides, proteins, runs and cross-linkers are single instances, so
+     * they can be compared with ==. If PSMs are read into a separate instance
+     * and then merged with {@link #add(OfflineFDR)}, this only holds if both
+     * instances registered them in the same place. Otherwise the same peptide
+     * exists as two objects, ids repeat between the instances, and
+     * {@code parent.allPeptides}/{@code allProteins} miss the peptides and
+     * proteins of the merged data (e.g. when resetting them).</p>
+     * <p>Call this before anything is read into this instance. Not for
+     * database input: the DB readers look proteins up by database ids, and xi2
+     * ids are only unique within a search.</p>
+     * @param parent the instance this one will be added to
+     */
+    public void shareRegistriesWith(OfflineFDR parent) {
+        if (!allPSMs.isEmpty() || !allPeptides.isEmpty() || !allProteins.isEmpty()) {
+            throw new IllegalStateException("Registries can only be shared before data is read");
+        }
+        this.allPeptides = parent.allPeptides;
+        this.allProteins = parent.allProteins;
+        this.m_pepIDs = parent.m_pepIDs;
+        this.m_protIDs = parent.m_protIDs;
+        this.foundRuns = parent.foundRuns;
+        this.foundCrossLinker = parent.foundCrossLinker;
+    }
+
     public void add(OfflineFDR other) {
-        allPSMs.addAll(other.allPSMs);
-        this.foundRuns.putAll(other.foundRuns);
-        for (String run : other.foundRuns.keySet()) {
-            if (!this.foundRuns.containsKey(run)) {
-                this.foundRuns.put(run, run);
-                //runToInt.put(run, runToInt.size());
+        if (other.foundRuns != this.foundRuns || other.foundCrossLinker != this.foundCrossLinker) {
+            // keep the run and cross-linker strings single instances:
+            // the PSMs of the other instance use the strings of this one
+            for (PSM p : other.allPSMs) {
+                p.setRun(registerRun(p.getRun()));
+                if (p.getCrosslinker() != null) {
+                    registerCrossLinker(p.getCrosslinker(), p);
+                }
             }
         }
-        this.foundCrossLinker.putAll(other.foundCrossLinker);
+        allPSMs.addAll(other.allPSMs);
         if (other.getClass().equals(this.getClass())) {
             singleClassFDR &=  other.singleClassFDR;
         } else {
@@ -784,11 +813,11 @@ public abstract class OfflineFDR {
      * @param scoreRation
      * @return
      */
-    public PSM addMatch(String psmID, String pepSeq1, String pepSeq2, int peplen1, int peplen2, int site1, int site2, boolean isDecoy1, boolean isDecoy2, int charge, double score, String accession1, String description1, String accession2, String description2, int pepPosition1, int pepPosition2, double peptide1score, double peptide2score, String isSpecialCase) {
+    public PSM addMatch(String psmID, String pepSeq1, String pepSeq2, int peplen1, int peplen2, int site1, int site2, Boolean isDecoy1, Boolean isDecoy2, int charge, double score, String accession1, String description1, String accession2, String description2, int pepPosition1, int pepPosition2, double peptide1score, double peptide2score, String isSpecialCase) {
         return addMatch(psmID, pepSeq1, pepSeq2, peplen1, peplen2, site1, site2, isDecoy1, isDecoy2, charge, score, accession1, description1, accession2, description2, pepPosition1, pepPosition2, peptide1score, peptide2score, isSpecialCase, "", "", "");
     }
 
-    public PSM addMatch(String psmID, String pepSeq1, String pepSeq2, int peplen1, int peplen2, int site1, int site2, boolean isDecoy1, boolean isDecoy2, int charge, double score, String accession1, String description1, String accession2, String description2, int pepPosition1, int pepPosition2, double peptide1score, double peptide2score, String isSpecialCase, String crosslinker, String run, String scan) {
+    public PSM addMatch(String psmID, String pepSeq1, String pepSeq2, int peplen1, int peplen2, int site1, int site2, Boolean isDecoy1, Boolean isDecoy2, int charge, double score, String accession1, String description1, String accession2, String description2, int pepPosition1, int pepPosition2, double peptide1score, double peptide2score, String isSpecialCase, String crosslinker, String run, String scan) {
 
         long pepid1 = m_pepIDs.toIntValue(pepSeq1);
         long pepid2 = m_pepIDs.toIntValue(pepSeq2);
@@ -868,10 +897,6 @@ public abstract class OfflineFDR {
 //            npeptide2Score = peptide1Score;
 //        }
 
-        if (!PSMScoreHighBetter) {
-            score = 10 - (10 * score);
-        }
-
         PSM psm = new PSM(psmID, npepid1, npepid2, (short) nsite1, (short) nsite2, nproteinId1.isDecoy(), nproteinId2.isDecoy(), (byte) charge, score, npeptide1Score, npeptide2Score);
         psm.setNegativeGrouping(isSpecialCase);
 
@@ -886,6 +911,13 @@ public abstract class OfflineFDR {
         PSM regpsm = getAllPSMs().register(psm);
 
         return regpsm;
+    }
+    
+    public double scorePValueScale(double score) {
+        if (!PSMScoreHighBetter) {
+            return 10 - (10 * score);
+        }    
+        return score;
     }
 
     protected void registerCrossLinker(String crosslinker, PSM psm) {
@@ -1767,7 +1799,7 @@ public abstract class OfflineFDR {
         HashedArrayList<PeptidePair> keep = new HashedArrayList<PeptidePair>();
         // turn proteinsgroups into a hashset of hashed accessionlists
         HashSet<HashSet<String>> accessionSet = new HashSet<>(result.getProteinGroupFDR().size());
-        for (ProteinGroup pg : result.getProteinGroupFDR()) {
+        for (ProteinGroup pg : result.getProteinGroupFDR().filtered()) {
             accessionSet.add(pg.accessionsSet());
         }
         
@@ -3481,6 +3513,15 @@ public abstract class OfflineFDR {
     }
 
     public String argList() {
+        return ownArgList();
+    }
+
+    /**
+     * the arguments handled by OfflineFDR itself - shared by all input types.
+     * Static, so that subclasses can hide it with their own version without
+     * changing what this class reports.
+     */
+    public static String ownArgList() {
         return "--lenghtgroups=A,B,C "
                 + "--psmfdr=X "
                 + "--pepfdr=X "
@@ -3510,13 +3551,22 @@ public abstract class OfflineFDR {
                 + "--mzidemail"
                 + "--mzidorg"
                 + "--mzidaddr"
-                + "--validitycheck"
+                + "--validitychecks"
                 + "--validitymindecoy"
+                + "--decoy-prefix"
                 ;
 
     }
 
     public String argDescription() {
+        return ownArgDescription();
+    }
+
+    /**
+     * description of the arguments handled by OfflineFDR itself - shared by
+     * all input types
+     */
+    public static String ownArgDescription() {
         return "--lengthgroups=A,B,C     how to group peptides by length\n"
                 + "--psmfdr=X               the psm-fdr\n"
                 + "                         can either be a single value or \n"
@@ -3570,7 +3620,7 @@ public abstract class OfflineFDR {
                 + "--boost-between          when boosting try to maximize betweens\n"
                 + "--boost-selfbetween      when boosting first maximize self links,\n"
                 + "                         then maximize betweens\n"
-                + "--validitycheck          only accept subgroups that pass the validity check\n"
+                + "--validitychecks         only accept subgroups that pass the validity check\n"
                 + "--validitymindecoy=X     sub groups are considered invalid if\n"
                 + "                         not at least X(default: 2) TD macthes\n"
                 + "                         would be possible\n"
@@ -3586,6 +3636,10 @@ public abstract class OfflineFDR {
                 + "--mzidemail              mzIdentML Document email address\n"
                 + "--mzidorg                mzIdentML Document Owner Organisation\n"
                 + "--mzidaddr               mzIdentML Document Owner address\n"
+                + "--decoy-prefix           prefix used to denote decoy accessions\n"
+                + "                         auto (default) (REV_, RAN_, RANDOM_,\n"
+                + "                         REVERSE_, SHUFFLE_ and DECOY_/DECOY: : are tried\n"
+                + "                         none: decoys don't have accession prefix\n"
                 ;
 
     }
@@ -3793,6 +3847,43 @@ public abstract class OfflineFDR {
         this.csvOutBaseSetting = csvOutBaseSetting;
     }
 
+    /**
+     * Parses an FDR argument given in percent: either a single value or
+     * "from,to,step".
+     * @return {from, to, step} as fractions; a single value gives {v, v, 1}
+     */
+    private static double[] parseFDRRange(String value) {
+        String[] parts = value.trim().split(",");
+        if (parts.length == 1) {
+            double fdr = Double.parseDouble(parts[0].trim()) / 100;
+            return new double[]{fdr, fdr, 1};
+        }
+        if (parts.length != 3) {
+            throw new IllegalArgumentException("FDR needs to be a single value or from,to,step: " + value);
+        }
+        return new double[]{
+            Double.parseDouble(parts[0].trim()) / 100,
+            Double.parseDouble(parts[1].trim()) / 100,
+            Double.parseDouble(parts[2].trim()) / 100};
+    }
+
+    /**
+     * How many decimal places are needed to write out the FDRs of an FDR
+     * argument: the decimals of the given percentages plus 2, as they are
+     * converted to fractions (e.g. 5 -> 2, 5.25 -> 4).
+     */
+    private static int fdrRangeDigits(String value) {
+        int digits = 0;
+        for (String part : value.trim().split(",")) {
+            String p = part.trim();
+            int dot = p.indexOf('.');
+            if (dot >= 0) {
+                digits = Math.max(digits, p.length() - dot - 1);
+            }
+        }
+        return digits + 2;
+    }
+
     public String[] parseArgs(String[] argv, FDRSettings settings) {
         ArrayList<String> unknown = new ArrayList<String>();
         FDRSettingsImpl defaults = new FDRSettingsImpl();
@@ -3819,21 +3910,28 @@ public abstract class OfflineFDR {
         settings.setBoostMode(FDRSettings.BoostMode.NONE);
 
         for (String arg : argv) {
+            // option names are case-insensitive; values keep their case
+            int eqIndex = arg.indexOf("=");
+            boolean hasValue = eqIndex > 0;
+            String argName = (hasValue ? arg.substring(0, eqIndex) : arg).toLowerCase();
+            String argValue = hasValue ? arg.substring(eqIndex + 1) : null;
 
-            if (arg.startsWith("--lenghtgroups=") || arg.startsWith("--lengthgroups=")) {
+            if (hasValue && (argName.contentEquals("--lenghtgroups") || argName.contentEquals("--lengthgroups"))) {
 
-                String[] slen = arg.substring(arg.indexOf("=") + 1).trim().split(",");
+                String[] slen = argValue.trim().split(",");
                 lengthgroups = new int[slen.length];
 
                 for (int i = 0; i < slen.length; i++) {
                     lengthgroups[i] = Integer.parseInt(slen[i]);
                 }
 
-            } else if (arg.toLowerCase().startsWith("--decoyprefix=")) {
-                String what = arg.substring("--decoyprefix=".length()).trim().toLowerCase();
-                Protein.DECOY_PREFIX = what;
-            } else if (arg.toLowerCase().startsWith("--boost=")) {
-                String what = arg.substring("--boost=".length()).trim().toLowerCase();
+            } else if (hasValue && (argName.contentEquals("--decoy-prefix") || argName.contentEquals("--decoyprefix"))) {
+                String prefix = argValue;
+                if (!(prefix.trim().isEmpty() || prefix.toLowerCase().trim().contentEquals("auto"))) {
+                    Protein.DECOY_PREFIX = prefix;
+                }
+            } else if (hasValue && argName.contentEquals("--boost")) {
+                String what = argValue.trim().toLowerCase();
                 if (what.endsWith("s")) {
                     what = what.substring(0, what.length() - 1);
                 }
@@ -3858,223 +3956,108 @@ public abstract class OfflineFDR {
                     throw new UnsupportedOperationException("Can't boost on " + what);
                 }
                 settings.doOptimize(maximizeWhat);
-            } else if (arg.toLowerCase().equals("--boost-between")) {
+            } else if (!hasValue && argName.contentEquals("--boost-between")) {
                 settings.setBoostMode(FDRSettings.BoostMode.BETWEEN);
-            } else if (arg.toLowerCase().equals("--boost-selfbetween")) {
+            } else if (!hasValue && argName.contentEquals("--boost-selfbetween")) {
                 settings.setBoostMode(FDRSettings.BoostMode.SELFBETWEEN);
-            } else if (arg.toLowerCase().equals("--single-step-boost")) {
+            } else if (!hasValue && argName.contentEquals("--single-step-boost")) {
                 settings.twoStepOptimization(false);
 
-            } else if (arg.toLowerCase().equals("--csvcharset=")) {
-                this.csvcharset = Charset.forName(arg.substring(arg.indexOf("=")+1));
-            } else if (arg.toLowerCase().equals("--filter-consecutives") || arg.toLowerCase().equals("-C")) {
+            } else if (hasValue && argName.contentEquals("--csvcharset")) {
+                this.csvcharset = Charset.forName(argValue.trim());
+            } else if (!hasValue && argName.contentEquals("--filter-consecutives")) {
+                // "-C" is left to the subclasses (--crosslinkonly for DB input)
                 settings.setFilterConsecutivePeptides(true);
 
-            } else if (arg.toLowerCase().equals("--ec-filter")) {
+            } else if (!hasValue && argName.contentEquals("--ec-filter")) {
                 settings.setfilterBySelfAndMono(true);
                 System.err.println("Enabling self and modified Filter (BETA-FEATURE)");
-            } else if (arg.startsWith("--reportfactor=")) {
+            } else if (hasValue && argName.contentEquals("--reportfactor")) {
+                // ignored - kept for compatibility
 
-            } else if (arg.startsWith("--psmfdr=")) {
-                double from, to, step;
-                String spsm = arg.substring(arg.indexOf("=") + 1).trim();
-                String[] spsm_seq = spsm.split(",");
-                if (spsm_seq.length == 1) {
-                    from = to = Double.parseDouble(spsm) / 100;
-                    step = 1;
-                    int thisDigits = spsm.trim().replace("^[^\\.]*", "").trim().length();
-                    if (thisDigits + 2 > fdrDigits) {
-                        fdrDigits = thisDigits + 2;
-                    }
-                } else {
-                    from = Double.parseDouble(spsm_seq[0]) / 100;
-                    to = Double.parseDouble(spsm_seq[1]) / 100;
-                    step = Double.parseDouble(spsm_seq[2]) / 100;
+            } else if (hasValue && argName.contentEquals("--psmfdr")) {
+                psmFDR = parseFDRRange(argValue);
+                fdrDigits = Math.max(fdrDigits, fdrRangeDigits(argValue));
 
-                    for (int i = 0; i < 3; i++) {
-                        int thisDigits = spsm_seq[i].trim().replace("^[^\\.]*", "").trim().length();
-                        if (thisDigits + 2 > fdrDigits) {
-                            fdrDigits = thisDigits + 2;
-                        }
-                    }
+            } else if (hasValue && argName.contentEquals("--pepfdr")) {
+                pepFDR = parseFDRRange(argValue);
+                fdrDigits = Math.max(fdrDigits, fdrRangeDigits(argValue));
 
-                }
-                psmFDR = new double[]{from, to, step};
+            } else if (hasValue && argName.contentEquals("--proteinfdr")) {
+                protFDR = parseFDRRange(argValue);
+                fdrDigits = Math.max(fdrDigits, fdrRangeDigits(argValue));
 
-            } else if (arg.startsWith("--pepfdr=")) {
+            } else if (hasValue && argName.contentEquals("--linkfdr")) {
+                linkFDR = parseFDRRange(argValue);
+                fdrDigits = Math.max(fdrDigits, fdrRangeDigits(argValue));
 
-                double from, to, step;
-                String spsm = arg.substring(arg.indexOf("=") + 1).trim();
-                String[] spsm_seq = spsm.split(",");
-                if (spsm_seq.length == 1) {
-                    from = to = Double.parseDouble(spsm) / 100;
-                    step = 1;
-                    int thisDigits = spsm.trim().replace("^[^\\.]*", "").trim().length();
-                    if (thisDigits + 2 > fdrDigits) {
-                        fdrDigits = thisDigits + 2;
-                    }
-                } else {
-                    from = Double.parseDouble(spsm_seq[0]) / 100;
-                    to = Double.parseDouble(spsm_seq[1]) / 100;
-                    step = Double.parseDouble(spsm_seq[2]) / 100;
-                    for (int i = 0; i < 3; i++) {
-                        int thisDigits = spsm_seq[i].trim().replace("^[^\\.]*", "").trim().length();
-                        if (thisDigits + 2 > fdrDigits) {
-                            fdrDigits = thisDigits + 2;
-                        }
-                    }
-                }
-                pepFDR = new double[]{from, to, step};
+            } else if (hasValue && argName.contentEquals("--ppifdr")) {
+                ppiFDR = parseFDRRange(argValue);
+                fdrDigits = Math.max(fdrDigits, fdrRangeDigits(argValue));
 
-            } else if (arg.startsWith("--proteinfdr=")) {
+            } else if (hasValue && argName.contentEquals("--maxproteinambiguity")) {
 
-                double from, to, step;
-                String spsm = arg.substring(arg.indexOf("=") + 1).trim();
-                String[] spsm_seq = spsm.split(",");
-                if (spsm_seq.length == 1) {
-                    from = to = Double.parseDouble(spsm) / 100;
-                    step = 1;
-                    int thisDigits = spsm.trim().replace("^[^\\.]*", "").trim().length();
-                    if (thisDigits + 2 > fdrDigits) {
-                        fdrDigits = thisDigits + 2;
-                    }
-                } else {
-                    from = Double.parseDouble(spsm_seq[0]) / 100;
-                    to = Double.parseDouble(spsm_seq[1]) / 100;
-                    step = Double.parseDouble(spsm_seq[2]) / 100;
-                    for (int i = 0; i < 3; i++) {
-                        int thisDigits = spsm_seq[i].trim().replace("^[^\\.]*", "").trim().length();
-                        if (thisDigits + 2 > fdrDigits) {
-                            fdrDigits = thisDigits + 2;
-                        }
-                    }
-                }
-                protFDR = new double[]{from, to, step};
+                maxProteinGroupAmbiguity = Integer.parseInt(argValue.trim());
 
-            } else if (arg.startsWith("--linkfdr=")) {
+            } else if (hasValue && argName.contentEquals("--maxlinkambiguity")) {
 
-                double from, to, step;
-                String spsm = arg.substring(arg.indexOf("=") + 1).trim();
-                String[] spsm_seq = spsm.split(",");
-                if (spsm_seq.length == 1) {
-                    from = to = Double.parseDouble(spsm) / 100;
-                    step = 1;
-                    int thisDigits = spsm.trim().replace("^[^\\.]*", "").trim().length();
-                    if (thisDigits + 2 > fdrDigits) {
-                        fdrDigits = thisDigits + 2;
-                    }
-                } else {
-                    from = Double.parseDouble(spsm_seq[0]) / 100;
-                    to = Double.parseDouble(spsm_seq[1]) / 100;
-                    step = Double.parseDouble(spsm_seq[2]) / 100;
-                    for (int i = 0; i < 3; i++) {
-                        int thisDigits = spsm_seq[i].trim().replace("^[^\\.]*", "").trim().length();
-                        if (thisDigits + 2 > fdrDigits) {
-                            fdrDigits = thisDigits + 2;
-                        }
-                    }
-                }
-                linkFDR = new double[]{from, to, step};
+                maxLinkAmbiguity = Integer.parseInt(argValue.trim());
 
-            } else if (arg.startsWith("--ppifdr=")) {
+            } else if (hasValue && argName.contentEquals("--minpeptidesperlink")) {
 
-                double from, to, step;
-                String spsm = arg.substring(arg.indexOf("=") + 1).trim();
-                String[] spsm_seq = spsm.split(",");
-                if (spsm_seq.length == 1) {
-                    from = to = Double.parseDouble(spsm) / 100;
-                    step = 1;
-                    int thisDigits = spsm.trim().replace("^[^\\.]*", "").trim().length();
-                    if (thisDigits + 2 > fdrDigits) {
-                        fdrDigits = thisDigits + 2;
-                    }
-                } else {
-                    from = Double.parseDouble(spsm_seq[0]) / 100;
-                    to = Double.parseDouble(spsm_seq[1]) / 100;
-                    step = Double.parseDouble(spsm_seq[2]) / 100;
-                    for (int i = 0; i < 3; i++) {
-                        int thisDigits = spsm_seq[i].trim().replace("^[^\\.]*", "").trim().length();
-                        if (thisDigits + 2 > fdrDigits) {
-                            fdrDigits = thisDigits + 2;
-                        }
-                    }
-                }
-                ppiFDR = new double[]{from, to, step};
+                minPepPerLink = Integer.parseInt(argValue.trim());
 
-            } else if (arg.startsWith("--maxProteinAmbiguity=")) {
+            } else if (hasValue && argName.contentEquals("--minpeptidesperprotein")) {
 
-                String spsm = arg.substring(arg.indexOf("=") + 1).trim();
-                maxProteinGroupAmbiguity = Integer.parseInt(spsm);
+                minPepPerProtein = Integer.parseInt(argValue.trim());
 
-            } else if (arg.startsWith("--maxLinkAmbiguity=")) {
+            } else if (hasValue && argName.contentEquals("--minpeptidesperppi")) {
 
-                String spsm = arg.substring(arg.indexOf("=") + 1).trim();
-                maxLinkAmbiguity = Integer.parseInt(spsm);
+                minPepPerPPI = Integer.parseInt(argValue.trim());
 
-            } else if (arg.startsWith("--minPeptidesPerLink=")) {
+            } else if (hasValue && argName.contentEquals("--minpeptidelength")) {
 
-                String spsm = arg.substring(arg.indexOf("=") + 1).trim();
-                minPepPerLink = Integer.parseInt(spsm);
+                minPepLength = Integer.parseInt(argValue.trim());
 
-            } else if (arg.startsWith("--minPeptidesPerProtein=")) {
-
-                String spsm = arg.substring(arg.indexOf("=") + 1).trim();
-                minPepPerProtein = Integer.parseInt(spsm);
-
-            } else if (arg.startsWith("--minPeptidesPerPPI=")) {
-
-                String spsm = arg.substring(arg.indexOf("=") + 1).trim();
-                minPepPerPPI = Integer.parseInt(spsm);
-
-            } else if (arg.startsWith("--minPeptideLength=")) {
-
-                String spsm = arg.substring(arg.indexOf("=") + 1).trim();
-                minPepLength = Integer.parseInt(spsm);
-
-            } else if (arg.equals("--ignoregroups")) {
+            } else if (!hasValue && argName.contentEquals("--ignoregroups")) {
 
                 ignoreGroups = true;
-            } else if (arg.startsWith("--csvOutDir=")) {
+            } else if (hasValue && argName.contentEquals("--csvoutdir")) {
 
-                csvdir = arg.substring(arg.indexOf("=") + 1);
+                csvdir = argValue;
                 if (csvBase == null) {
                     csvBase = "FDR";
                 }
 
-            } else if (arg.startsWith("--csvBaseName=")) {
+            } else if (hasValue && argName.contentEquals("--csvbasename")) {
 
-                csvBase = arg.substring(arg.indexOf("=") + 1);
+                csvBase = argValue;
                 if (csvdir == null) {
                     csvdir = ".";
                 }
 
-            } else if (arg.equals("--csvSummaryOnly")) {
+            } else if (!hasValue && argName.contentEquals("--csvsummaryonly")) {
 
                 csvsummaryonly = true;
 
-            } else if (arg.equals("--singleSummary")) {
+            } else if (!hasValue && argName.contentEquals("--singlesummary")) {
 
                 csvsummaryonly = true;
                 csvsinglesummary = true;
 
-            } else if (arg.startsWith("--outputlocale=")) {
-                String l = arg.substring(arg.indexOf("=") + 1).trim();
-                setOutputLocale(l);
+            } else if (hasValue && argName.contentEquals("--outputlocale")) {
+                setOutputLocale(argValue.trim());
 
-            } else if (arg.contentEquals("--validitychecks")) {
-                String l = arg.substring(arg.indexOf("=") + 1).trim();
+            } else if (!hasValue && argName.contentEquals("--validitychecks")) {
                 settings.ignoreValidityChecks(false);
 
-            } else if (arg.contentEquals("--validitymindecoy=")) {
-                String m = arg.substring(arg.indexOf("=") + 1).trim();
-                settings.setMinTD(Integer.parseInt(m));
-                settings.ignoreValidityChecks(true);
+            } else if (hasValue && argName.contentEquals("--validitymindecoy")) {
+                settings.setMinTD(Integer.parseInt(argValue.trim()));
 
-            } else if (arg.startsWith("--uniquePSMs=")) {
-                String bool = arg.substring(arg.indexOf("=") + 1).trim();
-                boolean filter = bool.matches("(?i)^(T|1(\\.0*)?|-1(\\.0*)?|TRUE|Y|YES|\\+)$");
+            } else if (hasValue && argName.contentEquals("--uniquepsms")) {
+                boolean filter = argValue.trim().matches("(?i)^(T|1(\\.0*)?|-1(\\.0*)?|TRUE|Y|YES|\\+)$");
                 settings.setFilterToUniquePSM(filter);
-            } else if (arg.contentEquals("--got-restarted")) {
+            } else if (!hasValue && argName.contentEquals("--got-restarted")) {
                 System.out.println("got restarted");
             } else {
                 System.out.println(arg);
@@ -4433,9 +4416,6 @@ public abstract class OfflineFDR {
             "CalcMz",
             "Score"
         }));
-        for (String r : foundRuns.keySet()) {
-            ret.add(r);
-        }
         return ret;
     }
 
@@ -5067,17 +5047,17 @@ public abstract class OfflineFDR {
         return p.getSequence();
     }
 
-    public PSM addMatch(String psmID, String run, String scan, Long pepid1, Long pepid2, String pepSeq1, String pepSeq2, int peplen1, int peplen2, int site1, int site2, boolean isDecoy1, boolean isDecoy2, int charge, double score, Long protid1, String accession1, String description1, Long protid2, String accession2, String description2, int pepPosition1, int pepPosition2, double peptide1score, double peptide2score, String isSpecialCase, String crosslinker) {
+    public PSM addMatch(String psmID, String run, String scan, Long pepid1, Long pepid2, String pepSeq1, String pepSeq2, int peplen1, int peplen2, int site1, int site2, Boolean isDecoy1, Boolean isDecoy2, int charge, double score, Long protid1, String accession1, String description1, Long protid2, String accession2, String description2, int pepPosition1, int pepPosition2, double peptide1score, double peptide2score, String isSpecialCase, String crosslinker) {
         return addMatch(psmID, run, scan, pepid1, pepid2, pepSeq1, pepSeq2, peplen1, peplen2, site1, site2, isDecoy1, isDecoy2, charge, score, protid1, accession1, description1, protid2, accession2, description2, pepPosition1, pepPosition2, "", "", peptide1score, peptide2score, isSpecialCase, crosslinker);
     }
 
-    public PSM addMatch(String psmID, String run, String scan, Long pepid1, Long pepid2, String pepSeq1, String pepSeq2, int peplen1, int peplen2, int site1, int site2, boolean isDecoy1, boolean isDecoy2, int charge, double score, Long protid1, String accession1, String description1, Long protid2, String accession2, String description2, int pepPosition1, int pepPosition2, String Protein1Sequence, String Protein2Sequence, double peptide1score, double peptide2score, String isSpecialCase, String crosslinker) {
+    public PSM addMatch(String psmID, String run, String scan, Long pepid1, Long pepid2, String pepSeq1, String pepSeq2, int peplen1, int peplen2, int site1, int site2, Boolean isDecoy1, Boolean isDecoy2, int charge, double score, Long protid1, String accession1, String description1, Long protid2, String accession2, String description2, int pepPosition1, int pepPosition2, String Protein1Sequence, String Protein2Sequence, double peptide1score, double peptide2score, String isSpecialCase, String crosslinker) {
         PSM ret = addMatch(psmID, pepid1, pepid2, pepSeq1, pepSeq2, peplen1, peplen2, site1, site2, isDecoy1, isDecoy2, charge, score, protid1, accession1, description1, protid2, accession2, description2, pepPosition1, pepPosition2, Protein1Sequence, Protein2Sequence, peptide1score, peptide2score, isSpecialCase, crosslinker, run, scan);
         return ret;
 
     }
 
-    public PSM addMatch(String psmID, Long pepid1, Long pepid2, String pepSeq1, String pepSeq2, int peplen1, int peplen2, int site1, int site2, boolean isDecoy1, boolean isDecoy2, int charge, double score, Long protid1, String accession1, String description1, Long protid2, String accession2, String description2, int pepPosition1, int pepPosition2, String Protein1Sequence, String Protein2Sequence, double peptide1score, double peptide2score, String isSpecialCase, String crosslinker, String run, String Scan) {
+    public PSM addMatch(String psmID, Long pepid1, Long pepid2, String pepSeq1, String pepSeq2, int peplen1, int peplen2, int site1, int site2, Boolean isDecoy1, Boolean isDecoy2, int charge, double score, Long protid1, String accession1, String description1, Long protid2, String accession2, String description2, int pepPosition1, int pepPosition2, String Protein1Sequence, String Protein2Sequence, double peptide1score, double peptide2score, String isSpecialCase, String crosslinker, String run, String Scan) {
         boolean linear = pepSeq2 == null || pepSeq2.isEmpty() || pepSeq1 == null || pepSeq1.isEmpty();
         boolean internal = (!linear) && (accession1.contentEquals(accession2) || 
                 ("REV_" + accession1).contentEquals(accession2) || accession1.contentEquals("REV_" + accession2) || 
@@ -5096,7 +5076,8 @@ public abstract class OfflineFDR {
 
         p1 = allProteins.register(p1);
 
-        Peptide pep1 = allPeptides.register(new Peptide(pepid1, pepSeq1, isDecoy1, p1, pepPosition1, peplen1));
+        // isDecoy1/2 can be null (not given) - the protein then decided it from the accession
+        Peptide pep1 = allPeptides.register(new Peptide(pepid1, pepSeq1, p1.isDecoy(), p1, pepPosition1, peplen1));
         Protein p2;
         Peptide pep2;
 
@@ -5109,7 +5090,7 @@ public abstract class OfflineFDR {
                 p2.setSequence(Protein2Sequence);
             }
             p2 = allProteins.register(p2);
-            pep2 = allPeptides.register(new Peptide(pepid2, pepSeq2, isDecoy2, p2, pepPosition2, peplen2));
+            pep2 = allPeptides.register(new Peptide(pepid2, pepSeq2, p2.isDecoy(), p2, pepPosition2, peplen2));
         }
         PSM psm = addMatch(psmID, pep1, pep2, peplen1, peplen2, site1, site2, charge, score, p1, p2, pepPosition1, pepPosition2, peptide1score, peptide2score, isSpecialCase, crosslinker, run, Scan);
 

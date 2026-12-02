@@ -1037,8 +1037,9 @@ public class DBinFDR extends org.rappsilber.fdr.OfflineFDR implements XiInFDR {
                     
                     double pmz = rs.getDouble(exp_mzColumn);
                     double f = 1;
-                    if (pepSeq2 != null && !pepSeq2.isEmpty() && p1c + p2c > 0) {
-                        scoreRatio = (p1c) / (p1c + p2c + 1);
+                    if (pepSeq2 != null && !pepSeq2.isEmpty()) {
+                        // score ratio is defined by fragment count for each peptide normalised to b between 0.05 and 0.95
+                        scoreRatio = p1c + p2c == 0 ? 0.5 : (0.5 + 0.45 * (p1c - p2c) / (p1c + p2c));
                     }
                     
                     double peptide1score = score*scoreRatio;
@@ -1112,6 +1113,7 @@ public class DBinFDR extends org.rappsilber.fdr.OfflineFDR implements XiInFDR {
                             psm = setUpDBPSM(psmID, run, scan, pep1ID, pep2ID, pepSeq1, pepSeq2, peplen1, peplen2, site1, site2, isDecoy1, isDecoy2, charge, score, p1id, a1, d1, p2id, a2, d2, p1, p2, s1, s2, peptide1score, peptide2score, spectrum_charge, xl, pmz, calc_mass, pep1mass, pep2mass, search_id, scan_id);
                         }
                     }
+                    psm.setScoreRatio(scoreRatio);
                     
                     psm.setRank(rank);
                     if (p1c != null)
@@ -1736,14 +1738,9 @@ public class DBinFDR extends org.rappsilber.fdr.OfflineFDR implements XiInFDR {
                     
                     double pmz = rs.getDouble(exp_mzColumn);
                     double f = 1;
-                    if (pepSeq2 != null && !pepSeq2.isEmpty() && p1c + p2c > 0) {
-                        ////                    double max = Math.max(p1c,p2c);
-                        ////                    double min = Math.min(p1c,p2c);
-                        ////                    f = min/(p1c+p2c);
-                        ////                    score = score * f;
-                        scoreRatio = (p1c) / (p1c + p2c + 1);
-                        //                    if (p1c <3 || p2c <3) 
-                        //                        continue;
+                    if (pepSeq2 != null && !pepSeq2.isEmpty()) {
+                        // score ratio is defined by fragment count for each peptide normalised to b between 0.05 and 0.95
+                        scoreRatio = p1c + p2c == 0 ? 0.5 : (0.5 + 0.45 * (p1c - p2c) / (p1c + p2c));
                     }
                     
                     double peptide1score = score*scoreRatio;
@@ -1825,7 +1822,7 @@ public class DBinFDR extends org.rappsilber.fdr.OfflineFDR implements XiInFDR {
                         }
                         
                     }
-                    
+                    psm.setScoreRatio(scoreRatio);
                     psm.setRank(rank);
                     
                     Float[] scorevalues = (Float[])subscores.getArray();
@@ -2360,12 +2357,19 @@ public class DBinFDR extends org.rappsilber.fdr.OfflineFDR implements XiInFDR {
 //    }
 
     public String argList() {
-        return "--dbids=A,B,C --connection= " + super.argList() + " --crosslinkonly --Filter --flagModifications";
+        return super.argList() + " " + ownArgList();
+    }
+
+    public static String ownArgList() {
+        return "--dbids=A,B,C --connection= --crosslinkonly --Filter --flagModifications";
     }
 
     public String argDescription() {
-        return super.argDescription() + "\n"
-                + "--dbids=A,B,C            List of search ids\n"
+        return super.argDescription() + "\n" + ownArgDescription();
+    }
+
+    public static String ownArgDescription() {
+        return "--dbids=A,B,C            List of search ids\n"
                 + "--connection=            connection string to be used to\n"
                 + "                         access the database\n "
                 + "--crosslinkonly          only load cross-links\n"
@@ -2387,37 +2391,42 @@ public class DBinFDR extends org.rappsilber.fdr.OfflineFDR implements XiInFDR {
         argv = super.parseArgs(argv, settings);
 
         for (String arg : argv) {
-            if (arg.toLowerCase().startsWith("--dbids=")) {
+            // option names are case-insensitive; values keep their case
+            int eqIndex = arg.indexOf("=");
+            boolean hasValue = eqIndex > 0;
+            String argName = (hasValue ? arg.substring(0, eqIndex) : arg).toLowerCase();
+            String argValue = hasValue ? arg.substring(eqIndex + 1) : null;
+            if (hasValue && argName.contentEquals("--dbids")) {
 
-                String[] sids = arg.substring(arg.indexOf("=") + 1).trim().split(",");
+                String[] sids = argValue.trim().split(",");
                 searchIDSetting = new String[sids.length];
 
                 for (int i = 0; i < sids.length; i++) {
                     searchIDSetting[i] = sids[i].trim();
                 }
 
-            } else if (arg.toLowerCase().startsWith("--filter=")) {
-                filters.add(arg.substring(arg.indexOf("=") + 1).trim());
+            } else if (hasValue && argName.contentEquals("--filter")) {
+                filters.add(argValue.trim());
 
-            } else if(arg.toLowerCase().startsWith("--forward=")) {
-                String forwardPattern=arg.substring("--forward=".length());
+            } else if (hasValue && argName.contentEquals("--forward")) {
+                String forwardPattern=argValue;
                 setSubScoresToForward(forwardPattern);
 
-            } else if (arg.toLowerCase().equals("--crosslinkonly") || arg.equals("-C")) {
+            } else if (!hasValue && (argName.contentEquals("--crosslinkonly") || arg.equals("-C"))) {
                 filters.add("p2.accessen_number is not null");
 
-            } else if (arg.toLowerCase().startsWith("--connection=")) {
-                ConnString = arg.substring(arg.indexOf("=") + 1).trim();
-            } else if (arg.toLowerCase().startsWith("--user=")) {
-                dbUserName = arg.substring(arg.indexOf("=") + 1).trim();
-            } else if (arg.toLowerCase().startsWith("--password=")) {
-                dbPassword = arg.substring(arg.indexOf("=") + 1).trim();
-            }else if (arg.toLowerCase().startsWith("--flagmodifications")) {
+            } else if (hasValue && argName.contentEquals("--connection")) {
+                ConnString = argValue.trim();
+            } else if (hasValue && argName.contentEquals("--user")) {
+                dbUserName = argValue.trim();
+            } else if (hasValue && argName.contentEquals("--password")) {
+                dbPassword = argValue.trim();
+            } else if (!hasValue && argName.contentEquals("--flagmodifications")) {
                 setMarkModifications(true);
-            }else if (arg.toLowerCase().equals("--lastowner")) {
+            } else if (!hasValue && argName.contentEquals("--lastowner")) {
                 lastMzIDowner = true;
-            } else if (arg.toLowerCase().startsWith("--validate=")) {
-                command_line_auto_validate = arg.substring(arg.indexOf("=") + 1).trim();
+            } else if (hasValue && argName.contentEquals("--validate")) {
+                command_line_auto_validate = argValue.trim();
             } else {
                 unknown.add(arg);
             }

@@ -41,7 +41,7 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
     private double score = 0;
     private DoubleArrayList scores = new DoubleArrayList(2);
     private boolean scoresSorted = true;
-    private boolean isDecoy;
+    private Boolean isDecoy;
     private boolean linearSupport = false;
     private boolean internalSupport = false;
     private boolean betweenSupport = false;
@@ -52,7 +52,7 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
     private Protein decoy_complement = null;
     
     public static String DECOY_PREFIX = null;
-    public static Pattern DEFAULT_DECOY_PATTERN = Pattern.compile("^(REV|RAN|RANDOM|SHUFFLE|REVERSE)[:_]", Pattern.CASE_INSENSITIVE);
+    public static Pattern DEFAULT_DECOY_PATTERN = Pattern.compile("^(REV|RAN|RANDOM|SHUFFLE|REVERSE|DECOY)[:_]", Pattern.CASE_INSENSITIVE);
     String zero = ""+(char)0;
     private Pattern zerosplit = Pattern.compile(zero);
     private Pattern spacesplit = Pattern.compile("^\\s*(\"[^\"]*\"|'[^']*'|\\([^)]*\\)|[^\\s]+)");
@@ -76,7 +76,7 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
      * @param internal
      * @param between 
      */
-    public Protein(long id, String accession, String name, String description, boolean isDecoy, boolean linear, boolean internal, boolean between, String decoyprefix) {
+    public Protein(long id, String accession, String name, String description, Boolean isDecoy, boolean linear, boolean internal, boolean between, String decoyprefix) {
         this(id, accession, description, isDecoy, linear, internal, between, decoyprefix);
         this.name = name;
     }
@@ -91,7 +91,7 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
      * @param internal
      * @param between 
      */
-    public Protein(long id, String accession, String name, String description, boolean isDecoy, boolean linear, boolean internal, boolean between) {
+    public Protein(long id, String accession, String name, String description, Boolean isDecoy, boolean linear, boolean internal, boolean between) {
         this(id, accession, name, description, isDecoy, linear, internal, between, DECOY_PREFIX);
     }    
 
@@ -105,7 +105,7 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
      * @param internal
      * @param between 
      */
-    public Protein(long id, String accession, String description, boolean isDecoy, boolean linear, boolean internal, boolean between) {
+    public Protein(long id, String accession, String description, Boolean isDecoy, boolean linear, boolean internal, boolean between) {
         this(id, accession, description, isDecoy, linear, internal, between, DECOY_PREFIX);
     }    
     /**
@@ -118,15 +118,10 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
      * @param internal
      * @param between 
      */
-    public Protein(long id, String accession, String description, boolean isDecoy, boolean linear, boolean internal, boolean between, String decoyPrefix) {
+    public Protein(long id, String accession, String description, Boolean isDecoy, boolean linear, boolean internal, boolean between, String decoyPrefix) {
         this.id = id;
-        setAccession(accession, decoyPrefix);
-        
-        this.description = description;
         this.isDecoy = isDecoy;
-        this.linearSupport = linear;
-        this.internalSupport = internal;
-        this.betweenSupport = between;
+        this.description = description;
         
         if (description != null && description.length() > 0) {
             if (description.indexOf(zero)>=0) {
@@ -142,6 +137,14 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
                 }
             }
         }
+        
+        setAccession(accession, decoyPrefix);
+        
+        this.linearSupport = linear;
+        this.internalSupport = internal;
+        this.betweenSupport = between;
+        
+
         
     }
     
@@ -319,40 +322,48 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
      */
     public void setAccession(String a, String decoy_prefix) {
         accession = a;
-        if (decoy_prefix == null) {
-            Matcher ddm = DEFAULT_DECOY_PATTERN.matcher(accession);
-            if (ddm.matches()) {
-                accession = accession.substring(ddm.end());
+        boolean striped = false;
+        if (this.isDecoy == null || this.isDecoy) {
+            if (striped = stripDecoyPrefix(decoy_prefix, striped)) {
                 this.isDecoy = true;
             }
-        } else {
-            if (accession.startsWith(decoy_prefix)) {
-                this.isDecoy = true;
-                accession = accession.substring(decoy_prefix.length());
-            }
-                
         }
-        Matcher m = sptr_regex.matcher(a);
+        Matcher m = sptr_regex.matcher(accession);
+
         if (m.matches()) {
             accession = m.group(1);
             //if (m.groupCount()>1 && m.group(2) != null && m.group(2).trim().length()>0)
             //    this.setName(m.group(2));
         }
+        if ((!striped) && (this.isDecoy == null || this.isDecoy)) {
+            if (stripDecoyPrefix(decoy_prefix, striped)) {
+                this.isDecoy = true;
+            }
+        }
+        // decoy status was not defined and no decoy prefix found -> target
+        if (this.isDecoy == null) {
+            this.isDecoy = false;
+        }
+        this.decoy_complement = null;
+    }
 
+    private boolean stripDecoyPrefix(String decoy_prefix, boolean striped) {
         if (decoy_prefix == null) {
             Matcher ddm = DEFAULT_DECOY_PATTERN.matcher(accession);
-            if (ddm.matches()) {
+            if (ddm.lookingAt()) {
                 accession = accession.substring(ddm.end());
                 this.isDecoy = true;
+                striped = true;
             }
-        } else {
-            if (accession.startsWith(decoy_prefix)) {
+        } else if (!decoy_prefix.toLowerCase().equals("none")) {
+            if (accession.regionMatches(true, 0, decoy_prefix, 0, decoy_prefix.length())) {
                 this.isDecoy = true;
                 accession = accession.substring(decoy_prefix.length());
+                striped = true;
             }
-                
+            
         }
-        this.decoy_complement = null;        
+        return striped;
     }
 
     /**
@@ -502,6 +513,8 @@ public class Protein extends AbstractFDRElement<Protein> {//implements Comparabl
     public Protein decoyComplement() {
         if (this.decoy_complement == null) {
             this.decoy_complement = new Protein(id, accession, name, description, !isDecoy, linearSupport, internalSupport, betweenSupport);
+            this.decoy_complement.accession = accession;
+            this.decoy_complement.isDecoy = !this.isDecoy;            
         }
         return this.decoy_complement;
     }

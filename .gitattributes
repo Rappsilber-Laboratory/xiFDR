@@ -1,0 +1,2 @@
+# Windows batch files need CRLF line endings (cmd can miss "call :label" targets with LF only)
+*.bat text eol=crlf

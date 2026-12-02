@@ -13,6 +13,7 @@ Without this configuration present, some functionality in the IDE may be limited
         <configurations>
             <configuration id="csv commandline" profiles=""/>
             <configuration id="dbxi2" profiles=""/>
+            <configuration id="csv commandline_clone" profiles=""/>
         </configurations>
     </config-data>
     <properties xmlns="http://www.netbeans.org/ns/maven-properties-data/1">
@@ -24,5 +25,7 @@ Any value defined here will override the pom.xml file value but is only applicab
 -->
         <netbeans.hint.license>apache20</netbeans.hint.license>
         <org-netbeans-modules-javascript2-requirejs.enabled>false</org-netbeans-modules-javascript2-requirejs.enabled>
+        <netbeans.hint.jdkPlatform>JDK_11__System_</netbeans.hint.jdkPlatform>
+        <netbeans.compile.on.save>none</netbeans.compile.on.save>
     </properties>
 </project-shared-configuration>
