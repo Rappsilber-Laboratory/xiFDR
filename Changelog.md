@@ -5,7 +5,7 @@
    * --mzid-score=X selects the score used for FDR calculation
    * --passthreshold-only only reads matches flagged passThreshold
 * CommandLine sends .mzid/.mzidentml inputs to MZIdentMLFDR and rejects mixing CSV and mzIdentML inputs
-* jar-with-dependencies manifest gets Add-Opens for java.base/sun.reflect.annotation, java.lang and java.util.jmzidentml rewrites @XmlSchema annotation internals when reading mzIdentML, which fails on Java 16+ without it.
+* jar-with-dependencies manifest gets Add-Opens for java.base/sun.reflect.annotation, java.lang and java.util. jmzidentml rewrites @XmlSchema annotation internals when reading mzIdentML, which fails on Java 16+ without it.
 * BugFix: passthreshold-only only filtered on linear CSMs
 * CSV input: peptide2, peptide link 2, accession2 and the decoy columns are now optional. Without decoy columns, decoys are recognised by the accession prefix
 * --decoy-prefix= now works for all input types (--decoyprefix= is still accepted). Values: auto (default), none (decoy accessions have no prefix) or the prefix
