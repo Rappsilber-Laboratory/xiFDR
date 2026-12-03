@@ -335,10 +335,12 @@ public class MZIdentMLFDR extends OfflineFDR {
                             String accession = cvParam.getAccession();
                             if (accession.contentEquals(getCrosslinkedSIIAcc())) {
                                 isCrosslinked = true;
-                                ArrayList<SpectrumIdentificationItem> xlSIIs =  crosslinkedPSM.get(cvpv);
+                                // the value only identifies the pair within its SpectrumIdentificationResult
+                                String xlKey = sir.getId() + "\n" + cvpv;
+                                ArrayList<SpectrumIdentificationItem> xlSIIs =  crosslinkedPSM.get(xlKey);
                                 if (xlSIIs == null) {
                                     xlSIIs = new ArrayList<SpectrumIdentificationItem>();
-                                    crosslinkedPSM.put(cvpv, xlSIIs);
+                                    crosslinkedPSM.put(xlKey, xlSIIs);
                                     PSMidToCrosslinkedPSM.put(sii.getId(), xlSIIs);
                                 }
                                 xlSIIs.add(sii);
