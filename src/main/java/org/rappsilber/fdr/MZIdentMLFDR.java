@@ -440,7 +440,14 @@ public class MZIdentMLFDR extends OfflineFDR {
             
             boolean crosslinkedDecoys = false;
             int countCrosslinkedPSM = 0;
+            int countIncompleteCrosslinkedPSM = 0;
             for (ArrayList<SpectrumIdentificationItem> xlsiis : crosslinkedPSM.values()) {
+                if (xlsiis.size() < 2) {
+                    // only one SpectrumIdentificationItem of this cross-linked match was read
+                    // (e.g. the other one did not pass the threshold) - it can not be turned into a match
+                    countIncompleteCrosslinkedPSM++;
+                    continue;
+                }
                 SpectrumIdentificationItem sii1 = xlsiis.get(0);
                 SpectrumIdentificationItem sii2 = xlsiis.get(1);
                 uk.ac.ebi.jmzidml.model.mzidml.Peptide pep1 = peptideIdHashMap.get(sii1.getPeptideRef());
@@ -537,6 +544,9 @@ public class MZIdentMLFDR extends OfflineFDR {
                 
             }
             
+            if (countIncompleteCrosslinkedPSM > 0) {
+                Logger.getLogger(this.getClass().getName()).log(Level.WARNING, "{0} cross-linked matches were not read: only one of their SpectrumIdentificationItems was available" + (passThreshHoldOnly ? " (pass-threshold only)" : ""), countIncompleteCrosslinkedPSM);
+            }
             if (crosslinkedDecoys == false) {
                 System.err.println("!!!!!!!!!!! NO crosslinked decoys found !!!!!!!!!!!!!!!!!");
                 Logger.getLogger(this.getClass().getName()).log(Level.WARNING,"!!!!!!!!!!! NO crosslinked decoys found !!!!!!!!!!!!!!!!!");
