@@ -258,10 +258,11 @@ public class XiCSVinFDR extends CSVinFDR implements XiInFDR{
                     searchedFastas.add(fastapath);
             } else if (!hasValue && argName.contentEquals("--lastowner")) {
                     lastMzIDowner = true;
-            } else if (!hasValue && argName.contentEquals("--flagmodifications")) {
-                setMarkModifications(true);
-            } else if (!hasValue && argName.contentEquals("--writemzid")) {
-                setWriteMzID(true);
+            } else if (argName.contentEquals("--flagmodifications")) {
+                // also accepted with a value, e.g. --flagmodifications=false
+                setMarkModifications(!hasValue || isTrue(argValue));
+            } else if (argName.contentEquals("--writemzid")) {
+                setWriteMzID(!hasValue || isTrue(argValue));
             } else if (hasValue && argName.contentEquals("--mzidfirst")) {
                 mzid_owner.first=argValue;
                 setWriteMzID(true);

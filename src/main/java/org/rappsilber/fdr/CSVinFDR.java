@@ -288,6 +288,14 @@ public class CSVinFDR extends OfflineFDR {
         int cscore = getColumn(csv,"score",false);
         int caccession1 = getColumn(csv,"accession1",false);
         Integer caccession2 = getColumn(csv,"accession2",true);
+        // peptide link 2 and accession2 are only optional for files without peptide2;
+        // otherwise crosslinks would get link site -1 or an empty protein
+        if (cpep2 != null && cpep2site == null) {
+            throw new ParseException("Column peptide link 2 not found (needed with a peptide2 column)", 0);
+        }
+        if (cpep2 != null && caccession2 == null) {
+            throw new ParseException("Column accession2 not found (needed with a peptide2 column)", 0);
+        }
         Integer cname1 = getColumn(csv,"name1",true);
         Integer cname2 = getColumn(csv,"name2",true);
         Integer cdescription1 = getColumn(csv,"description1",true);
@@ -346,6 +354,10 @@ public class CSVinFDR extends OfflineFDR {
         Pattern cterminalAminoAcids = Pattern.compile("\\."+terminalAminoAcids +"$");
         
         int noPSMID =0;
+        // without decoy columns, decoys can only come from accession prefixes
+        int decoyPSMs = 0;
+        // lines where one peptide has target and decoy accessions (only without decoy columns)
+        int mixedDecoyRows = 0;
         try {
             while (csv.next()) {
                 lineNumber++;
@@ -445,8 +457,18 @@ public class CSVinFDR extends OfflineFDR {
                 Double peptide1score = scorePValueScale(csv.getDouble(cPepScore1));
                 Double peptide2score = scorePValueScale(csv.getDouble(cPepScore2));
                 if (Double.isNaN(csv.getDouble(cscoreratio)) && peptide1score != null && !Double.isNaN(peptide1score)) {
-                    if (peptide2score != null && !Double.isNaN(peptide2score)) {
-                        scoreRatio = peptide1score/(peptide1score + peptide2score);
+                    if (!Double.isNaN(peptide2score)) {
+                        double r = peptide1score/(peptide1score + peptide2score);
+                        // 0/0 (both peptide scores 0) gives NaN: keep the default ratio then;
+                        // mixed signs can give values outside 0..1 (or infinite)
+                        if (!Double.isNaN(r)) {
+                            scoreRatio = Math.max(0, Math.min(1, r));
+                        }
+                    } else {
+                        // only peptide 1 has a score: a linear match gets all of it;
+                        // for a crosslink, peptide 2 is assumed not to be scored
+                        // properly and only gets a small part
+                        scoreRatio = (pepSeq2 == null || pepSeq2.trim().isEmpty()) ? 1 : 0.95;
                     }
                 }
                 
@@ -513,15 +535,34 @@ public class CSVinFDR extends OfflineFDR {
 
 
                 PSM psm = null;
+                // without a decoy flag, each accession decides by its prefix - so one
+                // peptide can end up as target for one accession and decoy for another
+                Boolean rowDecoy1 = null;
+                Boolean rowDecoy2 = null;
+                boolean mixedDecoy = false;
                 for (int p1 = 0; p1< accessions1.length; p1++) {
                     for (int p2 = 0; p2< accessions2.length; p2++) {
 
-                        psm = addMatch(psmID, pepSeq1, pepSeq2, peplen1, peplen2, 
-                                site1, site2, isDecoy1, isDecoy2, charge, score, 
+                        psm = addMatch(psmID, pepSeq1, pepSeq2, peplen1, peplen2,
+                                site1, site2, isDecoy1, isDecoy2, charge, score,
                                 accessions1[p1], descriptions1[p1], accessions2[p2],
-                                descriptions2[p2], ipeppos1[p1], ipeppos2[p2], 
+                                descriptions2[p2], ipeppos1[p1], ipeppos2[p2],
                                 peptide1score, peptide2score, negativeCase,crosslinker,run,scan);
                         psm.setScoreRatio(scoreRatio);
+                        if (isDecoy1 == null) {
+                            if (rowDecoy1 == null) {
+                                rowDecoy1 = psm.isDecoy1();
+                            } else if (rowDecoy1 != psm.isDecoy1()) {
+                                mixedDecoy = true;
+                            }
+                        }
+                        if (isDecoy2 == null && !psm.isLinear()) {
+                            if (rowDecoy2 == null) {
+                                rowDecoy2 = psm.isDecoy2();
+                            } else if (rowDecoy2 != psm.isDecoy2()) {
+                                mixedDecoy = true;
+                            }
+                        }
                         psm.setCrosslinkerModMass(crosslinkerMass);
                         if (positiveCase != null) {
                             psm.setPositiveGrouping(positiveCase);
@@ -557,6 +598,18 @@ public class CSVinFDR extends OfflineFDR {
                             psm.setPeakListName(csv.getValue(cPeakFileName));
                         }
 
+                    }
+                }
+                if (rowDecoy1 || rowDecoy2 || mixedDecoy) {
+                    decoyPSMs++;
+                }
+                
+                if (mixedDecoy) {
+                    mixedDecoyRows++;
+                    if (mixedDecoyRows <= 5) {
+                        Logger.getLogger(this.getClass().getName()).log(Level.WARNING,
+                                "Line " + lineNumber + " (" + psmID + "): a peptide has target and decoy accessions ("
+                                + saccession1 + " / " + saccession2 + "). Without decoy columns this gives a target and a decoy match for the same spectrum.");
                     }
                 }
                 psm.reTestInternal();
@@ -634,6 +687,20 @@ public class CSVinFDR extends OfflineFDR {
                 psm.addOtherInfo("peptide1 score", peptide1score);
                 psm.addOtherInfo("peptide2 score", peptide2score);
                 
+            }
+            if (mixedDecoyRows > 0) {
+                Logger.getLogger(this.getClass().getName()).log(Level.WARNING,
+                        mixedDecoyRows + " line(s) in " + csv.getInputFile().getName() + " have a peptide with target and decoy accessions"
+                        + (mixedDecoyRows > 5 ? " (only the first 5 are listed)" : "")
+                        + ". Add decoy columns to define one decoy status per peptide.");
+            }
+            if (cpep1decoy == null && decoyPSMs == 0) {
+                Logger.getLogger(this.getClass().getName()).log(Level.WARNING,
+                        "No decoys found in " + csv.getInputFile().getName() + ": the file has no decoy columns, and "
+                        + (Protein.DECOY_PREFIX == null ? "no accession starts with a known decoy prefix (REV_, RAN_, RANDOM_, REVERSE_, SHUFFLE_, DECOY_ or DECOY:)"
+                            : Protein.DECOY_PREFIX.equalsIgnoreCase("none") ? "the decoy prefix is set to none"
+                            : "no accession starts with the decoy prefix '" + Protein.DECOY_PREFIX + "'")
+                        + ". Without decoys the FDR can not be estimated.");
             }
             if (minOrigScore< 0)
                 for (PSM p : allPSMs) {
@@ -892,6 +959,42 @@ public class CSVinFDR extends OfflineFDR {
         this.numberlocale = locale;
     }
     
+    /**
+     * A new CSV parser that knows the alternative column names: the ones
+     * given on the command line, plus the defaults for all other columns.
+     */
+    protected CsvParser newCsvParser() {
+        CsvParser csv = new CsvParser();
+        if (commandLineColumnMapping != null) {
+            HashSet<String> definedMappings = new HashSet<String>();
+            for (String[] map : commandLineColumnMapping) {
+                definedMappings.add(map[0]);
+                for (int i = 1; i<map.length;i++) {
+                    csv.setAlternative(map[0], map[i]);
+                    definedMappings.add(map[i]);
+                }
+            }
+
+            ArrayList<String[]> otherDefaults = new ArrayList<String[]>();
+            for (String[] defmap : CSVinFDR.DEFAULT_COLUMN_MAPPING) {
+                boolean keep =true;
+                for (String s :defmap) {
+                    if (definedMappings.contains(s)) {
+                        keep = false;
+                        break;
+                    }
+                }
+                if (keep)
+                    otherDefaults.add(defmap);
+            }
+            if (otherDefaults.size()>0)
+                ColumnAlternatives.setupAlternatives(csv,otherDefaults.toArray(new String[0][]));
+        } else {
+            ColumnAlternatives.setupAlternatives(csv,CSVinFDR.DEFAULT_COLUMN_MAPPING);
+        }
+        return csv;
+    }
+
     public static void main (String[] argv) throws SQLException, FileNotFoundException {
         
         CSVinFDR ofdr = new CSVinFDR();
@@ -921,41 +1024,14 @@ public class CSVinFDR extends OfflineFDR {
             System.out.flush();
         }
 
-        CsvParser csv = new CsvParser();
-        if (ofdr.commandLineColumnMapping != null) {
-            HashSet<String> definedMappings = new HashSet<String>();
-            HashMap<String,String> file2Expected = new HashMap();
-            for (String[] map : ofdr.commandLineColumnMapping) {
-                definedMappings.add(map[0]);
-                for (int i = 1; i<map.length;i++) {
-                    csv.setAlternative(map[0], map[i]);
-                    definedMappings.add(map[i]);
-                }
-            }
-            
-            ArrayList<String[]> otherDefaults = new ArrayList<String[]>();
-            for (String[] defmap : CSVinFDR.DEFAULT_COLUMN_MAPPING) {
-                boolean keep =true;
-                for (String s :defmap) {
-                    if (definedMappings.contains(s)) {
-                        keep = false;
-                        break;
-                    }
-                }
-                if (keep)
-                    otherDefaults.add(defmap);
-            }
-            if (otherDefaults.size()>0)
-                ColumnAlternatives.setupAlternatives(csv,otherDefaults.toArray(new String[0][]));
-        } else {
-            ColumnAlternatives.setupAlternatives(csv,CSVinFDR.DEFAULT_COLUMN_MAPPING);
-        }
-        
-        
         // read in all files
         for (String f : files) {
             Logger.getLogger(CSVinFDR.class.getName()).log(Level.INFO, "setting up csv input");
-            
+            // a new parser for each file: a parser keeps the columns of every
+            // header it has read, so a later file could read a column that
+            // only an earlier file had
+            CsvParser csv = ofdr.newCsvParser();
+
             UpdatableChar delimChar = new UpdatableChar(',');
             UpdatableChar quoteChar = new UpdatableChar('"');
             if (ofdr.delimiter != null) {

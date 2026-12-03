@@ -1075,6 +1075,8 @@ public class CSVSelection extends javax.swing.JPanel implements Iterable<CsvPars
         boolean decoy1Selected = false;
         boolean decoy2Selected = false;
         boolean peptide2selected = false;
+        boolean link2Selected = false;
+        boolean accession2Selected = false;
         boolean psmidSelected = false;
         boolean runSelected = false;
         boolean scanSelected = false;
@@ -1106,6 +1108,12 @@ public class CSVSelection extends javax.swing.JPanel implements Iterable<CsvPars
             if (tm.getValueAt(r, 0).toString().contentEquals("peptide2") && tm.getValueAt(r, 3) != optionalColumn) {
                 peptide2selected = true;
             }
+            if (tm.getValueAt(r, 0).toString().contentEquals("peptide link 2") && tm.getValueAt(r, 3) != optionalColumn) {
+                link2Selected = true;
+            }
+            if (tm.getValueAt(r, 0).toString().contentEquals("accession2") && tm.getValueAt(r, 3) != optionalColumn) {
+                accession2Selected = true;
+            }
             if (tm.getValueAt(r, 0).toString().contentEquals("is decoy 1") && tm.getValueAt(r, 3) != optionalColumn) {
                 decoy1Selected = true;
             }
@@ -1116,6 +1124,10 @@ public class CSVSelection extends javax.swing.JPanel implements Iterable<CsvPars
         if (!(scoreSelected || (peptide1ScoreSelected && peptide2ScoreSelected))) {
             JOptionPane.showMessageDialog(this, "At least a PSM-level-score (Score-column) \n"
                     + "or two peptide scores for a PSM is required.", "Missing Column", JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+        if (peptide2selected && !(link2Selected && accession2Selected)) {
+            JOptionPane.showMessageDialog(this, "With a peptide2 column, peptide link 2 and accession2 are needed as well", "Missing Column", JOptionPane.WARNING_MESSAGE);
             return false;
         }
         if (peptide2selected && (decoy1Selected && ! decoy2Selected) ) {

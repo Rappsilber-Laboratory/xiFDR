@@ -1346,6 +1346,20 @@ public class PSM extends AbstractFDRElement<PSM> {
     public void reTestInternal() {
         this.isInternal = peptide1.sameProtein(peptide2);
     }
+
+    /**
+     * Points this PSM to equal peptides from another registry, so that
+     * peptides can still be compared with == after PSMs were moved from one
+     * OfflineFDR to another. The hash code stays the same, as
+     * {@link Peptide#hashCode()} only uses sequence and decoy flag.
+     * @param p1 the registered peptide equal to peptide 1
+     * @param p2 the registered peptide equal to peptide 2
+     */
+    public void replacePeptides(Peptide p1, Peptide p2) {
+        this.peptide1 = p1;
+        this.peptide2 = p2;
+        reTestInternal();
+    }
  
     
     /**

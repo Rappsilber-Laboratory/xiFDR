@@ -148,7 +148,31 @@ The minimal set of columns that need to be present are:
 | peptide position 2 | position(s) of the second peptide in the protein(s) |
 | score | score of the spectrum match |
 
-The decoys have to be reported in the search results and the accession of decoy proteins need to pairable with target proteins. Meaning a decoy protein protein needs to have the same accesion number as a target protein plus an optional prefix. xiFDR recognises following prefixes `REV_`, `RAN_` and `DECOY:` to the accession-numbers.
+The decoys have to be reported in the search results, and each decoy protein has to be pairable
+with its target protein: its accession is the target's accession, optionally with a decoy prefix
+in front. This pairing decides whether a target-decoy match counts as a self or a heteromeric
+crosslink.
+
+How decoys are recognised:
+- With the columns `is decoy 1` and `is decoy 2`, these decide which matches are decoys. A decoy
+  prefix is then only removed from decoy accessions, and at most once.
+- Without decoy columns, every protein whose accession starts with a decoy prefix is a decoy, and
+  the prefix is removed. If no accession has a prefix, xiFDR warns that it found no decoys.
+
+Which prefix is removed is set with "decoy prefix" in the GUI's CSV input, or with
+`--decoy-prefix=` on the command line:
+
+| Value | Meaning |
+|-------|---------|
+| `auto` (default) | `REV`, `RAN`, `RANDOM`, `REVERSE`, `SHUFFLE` or `DECOY`, followed by `_` or `:`, in any case (e.g. `REV_P12345`, `rev_P12345`, `DECOY:P12345`) |
+| `none` | decoy accessions have no prefix; nothing is removed |
+| a prefix, e.g. `XYZ_` | only this prefix is removed (case is ignored) |
+
+**Decoys with exactly the target's accession:** if the decoys carry the same accession as their
+targets (with decoy columns), use `none`. With `auto`, a target accession that itself starts like
+a default prefix is cut on its decoy: the decoy of `RAN_HUMAN` becomes `HUMAN`, no longer pairs
+with the target `RAN_HUMAN`, and its target-decoy matches are counted as heteromeric instead of
+self. Accessions like `sp|P62826|RAN_HUMAN` are not affected, because xiFDR uses the `P62826` part.
 
 For ambiguous peptides xiFDR assumes that all proteins for the given peptide are either target- or decoy-proteins.
 

@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.rappsilber.utils.IntArrayList;
 import org.rappsilber.utils.RArrayUtils;
+import org.rappsilber.utils.SelfAddHashSet;
 
 /**
  * Represent a single peptide
@@ -133,7 +134,7 @@ public class Peptide extends AbstractFDRElement<Peptide>  { //implements Compara
      */
     @Override
     public boolean equals(Object o) {
-        return ((Peptide) o).id == id || (((Peptide) o).sequence.equals(sequence) && ((Peptide) o).isDecoy == isDecoy);
+        return (((Peptide) o).sequence.equals(sequence) && ((Peptide) o).isDecoy == isDecoy);
     }
 
 //    public int compareTo(Peptide o) {
@@ -410,10 +411,41 @@ public class Peptide extends AbstractFDRElement<Peptide>  { //implements Compara
         return m_positions;
     }
 
+    /**
+     * Replaces the proteins of this peptide by the ones the given registry
+     * holds (registering them if needed). Used when PSMs move from one
+     * OfflineFDR to another, before the peptide itself is registered there.
+     * @param proteins the protein registry of the receiving OfflineFDR
+     */
+    public void reRegisterProteins(SelfAddHashSet<Protein> proteins) {
+        HashMap<Protein, HashSet<Integer>> newpp = new HashMap<>();
+        for (Map.Entry<Protein, HashSet<Integer>> e : m_positions.entrySet()) {
+            Protein p = proteins.register(e.getKey());
+            HashSet<Integer> pos = newpp.get(p);
+            if (pos == null) {
+                newpp.put(p, e.getValue());
+            } else {
+                pos.addAll(e.getValue());
+            }
+        }
+        m_positions = newpp;
+    }
+
+    /**
+     * Rebuilds the protein-to-positions map after the hash codes of its
+     * proteins changed (the DB readers set the accessions after the proteins
+     * were added). Proteins that are now equal (e.g. the same accession from
+     * two searches) are joined, and their positions merged.
+     */
     public void renewPositions() {
         HashMap<Protein, HashSet<Integer>> newpp = new HashMap<>();
         for (Map.Entry<Protein, HashSet<Integer>> e : m_positions.entrySet()) {
-            newpp.put(e.getKey(),e.getValue());
+            HashSet<Integer> pos = newpp.get(e.getKey());
+            if (pos == null) {
+                newpp.put(e.getKey(), e.getValue());
+            } else {
+                pos.addAll(e.getValue());
+            }
         }
         m_positions = newpp;
     }

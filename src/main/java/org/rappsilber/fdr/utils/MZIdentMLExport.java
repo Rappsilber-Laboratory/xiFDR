@@ -689,12 +689,12 @@ public class MZIdentMLExport {
                     if (pp.isLinear()) {
                         // linear match -> only one peptide
                         psmpeps = new Peptide[1];
-                        peppairkey = pp.getPeptide1().getId() + "_" + pp.getPeptide1().getSequence();
+                        peppairkey = peptideKey(pp.getPeptide1());
                         
                     } else {
                         // crosslink -> two peptides
                         psmpeps = new Peptide[2];
-                        peppairkey = pp.getPeptide1().getId() +"_"+pp.getPeptide1().getSequence() + "_" + pp.getPeptide2().getId()  +"_"+pp.getPeptide2().getSequence()+
+                        peppairkey = peptideKey(pp.getPeptide1()) + "_" + peptideKey(pp.getPeptide2()) +
                                  "_" + pp.getPeptideLinkSite1() + "_" + pp.getPeptideLinkSite2() + "_" + psm.getCrosslinker();
                     }
                     //psmpeps = new Peptide[pp_peptides.size()];
@@ -919,7 +919,7 @@ public class MZIdentMLExport {
                         }
                         
                         for (int pos : protPositions.get(prot)) {
-                            String pepEvidKey = "pepevid_pep_" + pep.getId() +"_" + pep.getSequence() + "_prot" + protKey + "_" + pos + "_pepkey_" + pi+ "_"+pepkey.toString();
+                            String pepEvidKey = "pepevid_pep_" + peptideKey(pep) + "_prot" + protKey + "_" + pos + "_pepkey_" + pi+ "_"+pepkey.toString();
                             PeptideEvidence pepEvid = pepEvidLookup.get(pepEvidKey);
                             if (pepEvid == null) {
                                 pepEvid = new PeptideEvidence();
@@ -1115,6 +1115,16 @@ public class MZIdentMLExport {
             residuepairID++;
         }        
         
+    }
+
+    /**
+     * Key of a peptide for mzIdentML ids: sequence and decoy flag, the same
+     * fields {@link org.rappsilber.fdr.entities.Peptide#equals(Object)} uses.
+     * The internal peptide id is not used: a target and a decoy with the same
+     * sequence share it, and merged inputs can repeat it.
+     */
+    private static String peptideKey(org.rappsilber.fdr.entities.Peptide pep) {
+        return (pep.isDecoy() ? "d_" : "") + pep.getSequence();
     }
 
     private ArrayList<CvParam> parseStubs(RunConfig conf) {

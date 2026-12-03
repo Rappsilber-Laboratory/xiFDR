@@ -1133,7 +1133,7 @@ import rappsilber.ms.statistics.utils.UpdateableLong;
                         }
 
                         psm.addOtherInfo("peptide coverage1", p1c);
-                        psm.addOtherInfo("peptide coverage2", p1c);
+                        psm.addOtherInfo("peptide coverage2", p2c);
                         psm.addOtherInfo("P1Fragments",p1c);
                         psm.addOtherInfo("P2Fragments",p2c);
                         psm.addOtherInfo("MinFragments",pminc);

@@ -1351,7 +1351,7 @@ public class DBinFDR extends org.rappsilber.fdr.OfflineFDR implements XiInFDR {
             
             Protein p = id2Protein.get(id);
             p.setSequence(sequence);
-            p.setAccession(accession);
+            p.setAccession(accession, Protein.DECOY_PREFIX);
             p.setDescription(description);
             p.setName(name);
             

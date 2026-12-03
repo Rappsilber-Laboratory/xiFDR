@@ -29,6 +29,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.RandomAccess;
@@ -623,7 +624,55 @@ public abstract class OfflineFDR {
      */
     public void normaliseAndAddPsmList(OfflineFDR other, Normalisation how) {
         coNormalizePSMs(other, how);
+        moveIntoRegistries(other);
         allPSMs.addAll(other.allPSMs);
+        reTestInternal();
+    }
+
+    /**
+     * Makes the PSMs of other use the peptides, proteins, runs and
+     * cross-linkers of this instance, so that they can still be compared with
+     * == (e.g. in {@link PeptidePair#setScore()}) once the PSMs are added
+     * here. Afterwards other must not be used any more: its peptides point
+     * to the proteins of this instance.
+     * @param other the instance whose PSMs will be added to this one
+     */
+    protected void moveIntoRegistries(OfflineFDR other) {
+        if (other.allPeptides != allPeptides) {
+            // proteins first: peptides refer to them
+            for (Protein p : other.allProteins) {
+                allProteins.register(p);
+            }
+            IdentityHashMap<Peptide, Peptide> registered = new IdentityHashMap<>();
+            for (Peptide pep : other.allPeptides) {
+                pep.reRegisterProteins(allProteins);
+                registered.put(pep, allPeptides.register(pep));
+            }
+            for (PSM psm : other.allPSMs) {
+                // NOPEPTIDE (linear matches) is in no registry and stays as it is
+                psm.replacePeptides(registered.getOrDefault(psm.getPeptide1(), psm.getPeptide1()),
+                        registered.getOrDefault(psm.getPeptide2(), psm.getPeptide2()));
+            }
+        }
+        if (other.foundRuns != foundRuns || other.foundCrossLinker != foundCrossLinker) {
+            // keep the run and cross-linker strings single instances
+            for (PSM psm : other.allPSMs) {
+                psm.setRun(registerRun(psm.getRun()));
+                if (psm.getCrosslinker() != null) {
+                    registerCrossLinker(psm.getCrosslinker(), psm);
+                }
+            }
+        }
+    }
+
+    /**
+     * Peptides can get proteins from later rows or merged inputs, so whether a
+     * PSM is self or between is tested again for all PSMs.
+     */
+    protected void reTestInternal() {
+        for (PSM psm : allPSMs) {
+            psm.reTestInternal();
+        }
     }
 
     /**
@@ -636,9 +685,11 @@ public abstract class OfflineFDR {
      * exists as two objects, ids repeat between the instances, and
      * {@code parent.allPeptides}/{@code allProteins} miss the peptides and
      * proteins of the merged data (e.g. when resetting them).</p>
-     * <p>Call this before anything is read into this instance. Not for
-     * database input: the DB readers look proteins up by database ids, and xi2
-     * ids are only unique within a search.</p>
+     * <p>Call this before anything is read into this instance. Without it,
+     * {@link #add(OfflineFDR)} moves the PSMs into the registries of this
+     * instance afterwards ({@link #moveIntoRegistries(OfflineFDR)}), so this
+     * only saves that step. Not for database input: the DB readers replace
+     * their protein set after reading, which would end the sharing.</p>
      * @param parent the instance this one will be added to
      */
     public void shareRegistriesWith(OfflineFDR parent) {
@@ -654,17 +705,9 @@ public abstract class OfflineFDR {
     }
 
     public void add(OfflineFDR other) {
-        if (other.foundRuns != this.foundRuns || other.foundCrossLinker != this.foundCrossLinker) {
-            // keep the run and cross-linker strings single instances:
-            // the PSMs of the other instance use the strings of this one
-            for (PSM p : other.allPSMs) {
-                p.setRun(registerRun(p.getRun()));
-                if (p.getCrosslinker() != null) {
-                    registerCrossLinker(p.getCrosslinker(), p);
-                }
-            }
-        }
+        moveIntoRegistries(other);
         allPSMs.addAll(other.allPSMs);
+        reTestInternal();
         if (other.getClass().equals(this.getClass())) {
             singleClassFDR &=  other.singleClassFDR;
         } else {
@@ -3848,6 +3891,15 @@ public abstract class OfflineFDR {
     }
 
     /**
+     * Reads a command-line value as a boolean.
+     * @param value the text after "="
+     * @return true for T, TRUE, Y, YES, +, 1 or -1 (case is ignored); false otherwise
+     */
+    protected static boolean isTrue(String value) {
+        return value != null && value.trim().matches("(?i)^(T|1(\\.0*)?|-1(\\.0*)?|TRUE|Y|YES|\\+)$");
+    }
+
+    /**
      * Parses an FDR argument given in percent: either a single value or
      * "from,to,step".
      * @return {from, to, step} as fractions; a single value gives {v, v, 1}
@@ -4055,8 +4107,7 @@ public abstract class OfflineFDR {
                 settings.setMinTD(Integer.parseInt(argValue.trim()));
 
             } else if (hasValue && argName.contentEquals("--uniquepsms")) {
-                boolean filter = argValue.trim().matches("(?i)^(T|1(\\.0*)?|-1(\\.0*)?|TRUE|Y|YES|\\+)$");
-                settings.setFilterToUniquePSM(filter);
+                settings.setFilterToUniquePSM(isTrue(argValue));
             } else if (!hasValue && argName.contentEquals("--got-restarted")) {
                 System.out.println("got restarted");
             } else {

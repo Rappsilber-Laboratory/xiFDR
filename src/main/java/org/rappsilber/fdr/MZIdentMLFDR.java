@@ -510,15 +510,21 @@ public class MZIdentMLFDR extends OfflineFDR {
                         if (score1 != null) {
                             if (score1.equals(score2))  {
                                 score  = score1;
-                                scoreRatio = (4.0/5.0 + ((double)pepSeq1.length())/(pepSeq1.length() + pepSeq2.length()))/2;
+                                // plain sequence lengths - pepSeq1/2 also contain the modification text
+                                double len1 = pep1.getPeptideSequence().length();
+                                double len2 = pep2.getPeptideSequence().length();
+                                scoreRatio = (4.0/5.0 + len1/(len1 + len2))/2;
                                 peptide1score = score * scoreRatio;
                                 peptide2score = score * (1 - scoreRatio);
                             } else  {
-                                // @TODO need to change that
-                                score  = score1+score2;
+                                // different scores for the two peptides: the match is only as good as
+                                // the worse one (scores are higher-is-better after scorePValueScale)
+                                score  = Math.min(score1, score2);
                                 peptide1score = score1;
                                 peptide2score = score2;
-                                scoreRatio = score1 / (score1 + score2);
+                                double r = score1 / (score1 + score2);
+                                // mixed signs can give values outside 0..1 (or infinite)
+                                scoreRatio = Double.isNaN(r) ? 0.5 : Math.max(0, Math.min(1, r));
                             }
                         }
 
