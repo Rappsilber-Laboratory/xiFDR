@@ -445,7 +445,8 @@ public class CSVinFDR extends OfflineFDR {
                 Double peptide1score = scorePValueScale(csv.getDouble(cPepScore1));
                 Double peptide2score = scorePValueScale(csv.getDouble(cPepScore2));
                 if (Double.isNaN(csv.getDouble(cscoreratio)) && peptide1score != null && !Double.isNaN(peptide1score)) {
-                    if (peptide2score != null && !Double.isNaN(peptide2score)) {
+                    // two peptide scores that add up to 0 give no ratio (0/0): keep the ratio from above
+                    if (peptide2score != null && !Double.isNaN(peptide2score) && peptide1score + peptide2score != 0) {
                         scoreRatio = peptide1score/(peptide1score + peptide2score);
                     }
                 }
