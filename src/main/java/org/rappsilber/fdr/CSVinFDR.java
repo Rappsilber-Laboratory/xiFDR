@@ -989,7 +989,9 @@ public class CSVinFDR extends OfflineFDR {
             
             Logger.getLogger(CSVinFDR.class.getName()).log(Level.INFO, "Read datafrom CSV");
             try {
-                if (!ofdr.readCSV(csv, (CsvCondition)null)) {
+                // --filter=: the condition refers to the columns of this file
+                CsvCondition filter = ofdr.filter == null ? null : new CsvConditionParser(csv).parse(ofdr.filter);
+                if (!ofdr.readCSV(csv, filter)) {
                     Logger.getLogger(CSVinFDR.class.getName()).log(Level.SEVERE, "Could not read file: " + f);
                     System.exit(-1);
                 }
