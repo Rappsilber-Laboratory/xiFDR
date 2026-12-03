@@ -190,8 +190,22 @@ public class MZIdentMLFDR extends OfflineFDR {
     private void init(boolean passThreshHoldOnly) {
 
         try {
+            // the ids in these maps and lists are only unique within one file:
+            // forget what an earlier file (several files on the command line) put there
+            peptideEvidenceIdHashMap.clear();
+            peptideIdHashMap.clear();
+            spectraDataIdHashMap.clear();
+            dbSequenceIdHashMap.clear();
+            pdhIdHashMap.clear();
+            siiIdHashMap.clear();
+            siiIdToSirHashMap.clear();
+            psmScores.clear();
+            crosslinkedPSM.clear();
+            PSMidToCrosslinkedPSM.clear();
+            linearPSM.clear();
+            sirList.clear();
 
-//            BufferedWriter out = new BufferedWriter(new FileWriter(outputFile));            
+//            BufferedWriter out = new BufferedWriter(new FileWriter(outputFile));
 
             //Read all the objects we will need into hashes that are not automatically resolved by object reference
 
