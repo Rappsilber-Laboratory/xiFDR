@@ -891,6 +891,16 @@ public class FDRGUI extends javax.swing.JFrame {
 //    }
     
     protected CSVinFDR innerBatchReadCSV(File config, File fasta,CsvCondition filter,OfflineFDR.Normalisation normalisation) throws IOException, ParseException {
+        return innerBatchReadCSV(config, fasta, filter, normalisation, null);
+    }
+
+    /**
+     * @param addTo data that is already loaded and that the files read here
+     * will be added to (null: nothing loaded). If it was read from CSV, the
+     * new files use its peptide and protein registries
+     * ({@link OfflineFDR#shareRegistriesWith(OfflineFDR)}).
+     */
+    protected CSVinFDR innerBatchReadCSV(File config, File fasta,CsvCondition filter,OfflineFDR.Normalisation normalisation, OfflineFDR addTo) throws IOException, ParseException {
         Iterator<CsvParser> csvs = csvSelect.iterator();
         CsvParser csv = csvs.next();
         String forwardPattern = csvSelect.getForwardPattern();
@@ -916,6 +926,10 @@ public class FDRGUI extends javax.swing.JFrame {
         }
         if (forwardPattern != null && !forwardPattern.isEmpty())
             ofdr.setForwardPattern(forwardPattern);
+        // "add CSV": same peptide/protein instances (and ids) as the data already loaded.
+        // Not for database input (see shareRegistriesWith).
+        if (addTo instanceof CSVinFDR)
+            ofdr.shareRegistriesWith(addTo);
         if (addCSV(ofdr, null, csv,filter)) {
             setTitle(window_title);
 
@@ -1032,8 +1046,8 @@ public class FDRGUI extends javax.swing.JFrame {
 
                     setStatus("Start");
 
-                    CSVinFDR nextfdr = innerBatchReadCSV(config, fasta, filter, normalisation);
-                    
+                    CSVinFDR nextfdr = innerBatchReadCSV(config, fasta, filter, normalisation, getFdr());
+
                     getFdr().normaliseAndAddPsmList(nextfdr, normalisation);
                     setFdr(getFdr());
                     
