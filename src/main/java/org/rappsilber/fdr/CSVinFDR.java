@@ -445,7 +445,8 @@ public class CSVinFDR extends OfflineFDR {
                 Double peptide1score = scorePValueScale(csv.getDouble(cPepScore1));
                 Double peptide2score = scorePValueScale(csv.getDouble(cPepScore2));
                 if (Double.isNaN(csv.getDouble(cscoreratio)) && peptide1score != null && !Double.isNaN(peptide1score)) {
-                    if (peptide2score != null && !Double.isNaN(peptide2score)) {
+                    // two peptide scores that add up to 0 give no ratio (0/0): keep the ratio from above
+                    if (peptide2score != null && !Double.isNaN(peptide2score) && peptide1score + peptide2score != 0) {
                         scoreRatio = peptide1score/(peptide1score + peptide2score);
                     }
                 }
@@ -456,7 +457,11 @@ public class CSVinFDR extends OfflineFDR {
                     if (p1c != null && p2c != null && p1c + p2c > 0) {
                         scoreRatio = 0.5 +  0.45 * ((p1c - p2c) / (p1c + p2c));
                     }
-                    
+
+                }
+                if (Double.isNaN(scoreRatio)) {
+                    // e.g. both peptide lengths are 0 (no capital letter in either sequence)
+                    throw new ParseException("Line " + lineNumber + ": the score can not be split between the peptides (peptide lengths " + peplen1 + " and " + peplen2 + ")", lineNumber);
                 }
                 if (Double.isNaN(peptide1score)) {
                     peptide1score=score*scoreRatio;
@@ -989,7 +994,9 @@ public class CSVinFDR extends OfflineFDR {
             
             Logger.getLogger(CSVinFDR.class.getName()).log(Level.INFO, "Read datafrom CSV");
             try {
-                if (!ofdr.readCSV(csv, (CsvCondition)null)) {
+                // --filter=: the condition refers to the columns of this file
+                CsvCondition filter = ofdr.filter == null ? null : new CsvConditionParser(csv).parse(ofdr.filter);
+                if (!ofdr.readCSV(csv, filter)) {
                     Logger.getLogger(CSVinFDR.class.getName()).log(Level.SEVERE, "Could not read file: " + f);
                     System.exit(-1);
                 }

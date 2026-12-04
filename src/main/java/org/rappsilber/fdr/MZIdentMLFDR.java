@@ -187,11 +187,25 @@ public class MZIdentMLFDR extends OfflineFDR {
     }
 
 
-    private void init(boolean passThreshHoldOnly) {
+    private void init(boolean passThreshHoldOnly) throws IOException {
 
         try {
+            // the ids in these maps and lists are only unique within one file:
+            // forget what an earlier file (several files on the command line) put there
+            peptideEvidenceIdHashMap.clear();
+            peptideIdHashMap.clear();
+            spectraDataIdHashMap.clear();
+            dbSequenceIdHashMap.clear();
+            pdhIdHashMap.clear();
+            siiIdHashMap.clear();
+            siiIdToSirHashMap.clear();
+            psmScores.clear();
+            crosslinkedPSM.clear();
+            PSMidToCrosslinkedPSM.clear();
+            linearPSM.clear();
+            sirList.clear();
 
-//            BufferedWriter out = new BufferedWriter(new FileWriter(outputFile));            
+//            BufferedWriter out = new BufferedWriter(new FileWriter(outputFile));
 
             //Read all the objects we will need into hashes that are not automatically resolved by object reference
 
@@ -321,10 +335,12 @@ public class MZIdentMLFDR extends OfflineFDR {
                             String accession = cvParam.getAccession();
                             if (accession.contentEquals(getCrosslinkedSIIAcc())) {
                                 isCrosslinked = true;
-                                ArrayList<SpectrumIdentificationItem> xlSIIs =  crosslinkedPSM.get(cvpv);
+                                // the value only identifies the pair within its SpectrumIdentificationResult
+                                String xlKey = sir.getId() + "\n" + cvpv;
+                                ArrayList<SpectrumIdentificationItem> xlSIIs =  crosslinkedPSM.get(xlKey);
                                 if (xlSIIs == null) {
                                     xlSIIs = new ArrayList<SpectrumIdentificationItem>();
-                                    crosslinkedPSM.put(cvpv, xlSIIs);
+                                    crosslinkedPSM.put(xlKey, xlSIIs);
                                     PSMidToCrosslinkedPSM.put(sii.getId(), xlSIIs);
                                 }
                                 xlSIIs.add(sii);
@@ -440,7 +456,14 @@ public class MZIdentMLFDR extends OfflineFDR {
             
             boolean crosslinkedDecoys = false;
             int countCrosslinkedPSM = 0;
+            int countIncompleteCrosslinkedPSM = 0;
             for (ArrayList<SpectrumIdentificationItem> xlsiis : crosslinkedPSM.values()) {
+                if (xlsiis.size() < 2) {
+                    // only one SpectrumIdentificationItem of this cross-linked match was read
+                    // (e.g. the other one did not pass the threshold) - it can not be turned into a match
+                    countIncompleteCrosslinkedPSM++;
+                    continue;
+                }
                 SpectrumIdentificationItem sii1 = xlsiis.get(0);
                 SpectrumIdentificationItem sii2 = xlsiis.get(1);
                 uk.ac.ebi.jmzidml.model.mzidml.Peptide pep1 = peptideIdHashMap.get(sii1.getPeptideRef());
@@ -537,6 +560,9 @@ public class MZIdentMLFDR extends OfflineFDR {
                 
             }
             
+            if (countIncompleteCrosslinkedPSM > 0) {
+                Logger.getLogger(this.getClass().getName()).log(Level.WARNING, "{0} cross-linked matches were not read: only one of their SpectrumIdentificationItems was available" + (passThreshHoldOnly ? " (pass-threshold only)" : ""), countIncompleteCrosslinkedPSM);
+            }
             if (crosslinkedDecoys == false) {
                 System.err.println("!!!!!!!!!!! NO crosslinked decoys found !!!!!!!!!!!!!!!!!");
                 Logger.getLogger(this.getClass().getName()).log(Level.WARNING,"!!!!!!!!!!! NO crosslinked decoys found !!!!!!!!!!!!!!!!!");
@@ -549,8 +575,8 @@ public class MZIdentMLFDR extends OfflineFDR {
                 
             
         } catch (Exception e) {
-            System.err.println(e.getMessage());
-            e.printStackTrace();
+            // the file was only read in part: do not go on with what was read so far
+            throw new IOException("Error while reading the mzIdentML file: " + e, e);
         }
 
     }
