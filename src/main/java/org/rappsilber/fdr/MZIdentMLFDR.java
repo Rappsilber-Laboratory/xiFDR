@@ -187,7 +187,7 @@ public class MZIdentMLFDR extends OfflineFDR {
     }
 
 
-    private void init(boolean passThreshHoldOnly) {
+    private void init(boolean passThreshHoldOnly) throws IOException {
 
         try {
             // the ids in these maps and lists are only unique within one file:
@@ -575,8 +575,8 @@ public class MZIdentMLFDR extends OfflineFDR {
                 
             
         } catch (Exception e) {
-            System.err.println(e.getMessage());
-            e.printStackTrace();
+            // the file was only read in part: do not go on with what was read so far
+            throw new IOException("Error while reading the mzIdentML file: " + e, e);
         }
 
     }
