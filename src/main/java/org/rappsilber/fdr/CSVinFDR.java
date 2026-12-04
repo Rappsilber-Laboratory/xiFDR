@@ -457,7 +457,11 @@ public class CSVinFDR extends OfflineFDR {
                     if (p1c != null && p2c != null && p1c + p2c > 0) {
                         scoreRatio = 0.5 +  0.45 * ((p1c - p2c) / (p1c + p2c));
                     }
-                    
+
+                }
+                if (Double.isNaN(scoreRatio)) {
+                    // e.g. both peptide lengths are 0 (no capital letter in either sequence)
+                    throw new ParseException("Line " + lineNumber + ": the score can not be split between the peptides (peptide lengths " + peplen1 + " and " + peplen2 + ")", lineNumber);
                 }
                 if (Double.isNaN(peptide1score)) {
                     peptide1score=score*scoreRatio;
