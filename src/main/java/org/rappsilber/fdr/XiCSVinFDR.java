@@ -189,26 +189,20 @@ public class XiCSVinFDR extends CSVinFDR implements XiInFDR{
         HashMap<String,XiSequence> proteins = new HashMap<>();
     }
     
-
-    public PSM addMatch(String psmID, String pepSeq1, String pepSeq2, int peplen1, int peplen2, int site1, int site2, boolean isDecoy1, boolean isDecoy2, int charge, double score, String accession1, String description1, String accession2, String description2, int pepPosition1, int pepPosition2, double peptide1score, double peptide2score, String isSpecialCase, String crosslinker, String run, String scan) {
-
-        long pepid1 = m_pepIDs.toIntValue(pepSeq1);
-        long pepid2 = m_pepIDs.toIntValue(pepSeq2);
-        long protid1 = m_protIDs.toIntValue(accession1);
-        long protid2 = m_protIDs.toIntValue(accession2);
-
-
-        //return addMatch(pepSeq2, pepSeq1, accession1, accession2, protid1, description2, isDecoy1, pepid1, pepPosition1, peplen1, protid2, isDecoy2, pepid2, pepPosition2, peplen2, psmID, site1, site2, charge, score, scoreRatio, isSpecialCase);
-        return addMatch(psmID, pepid1, pepid2, pepSeq1, pepSeq2, peplen1, peplen2, site1, site2, isDecoy1, isDecoy2, charge, score, protid1, accession1, description1, protid2, accession2, description2, pepPosition1, pepPosition2, "","", peptide1score, peptide2score, isSpecialCase, crosslinker,run,scan);
-    }    
-    
     public String argList() {
-        return super.argList() + " --xiconfig=[path to config] --xiversion=[version] --fasta=[path to fasta] --flagModifications --gui --lastowner";
+        return super.argList() + " " + ownArgList();
+    }
+
+    public static String ownArgList() {
+        return "--xiconfig=[path to config] --xiversion=[version] --fasta=[path to fasta] --flagModifications --gui --lastowner";
     }
     
     public String argDescription() {
-        return super.argDescription() + "\n"
-                + "--xiconfig=             what xi config to use to turn find modifications\n"
+        return super.argDescription() + "\n" + ownArgDescription();
+    }
+
+    public static String ownArgDescription() {
+        return "--xiconfig=             what xi config to use to turn find modifications\n"
                 + "                        can be used more themn ones and is applied to all\n"
                 + "                        input files listed after\n"
                 + "--xiversion=            what xiSEARCH version was used\n"
@@ -231,9 +225,14 @@ public class XiCSVinFDR extends CSVinFDR implements XiInFDR{
         boolean startGUI =  false;
         String xiVersion = null;
         for (String arg : argv) {
-            if (arg.toLowerCase().startsWith("--xiconfig=")) {
+            // option names are case-insensitive; values keep their case
+            int eqIndex = arg.indexOf("=");
+            boolean hasValue = eqIndex > 0;
+            String argName = (hasValue ? arg.substring(0, eqIndex) : arg).toLowerCase();
+            String argValue = hasValue ? arg.substring(eqIndex + 1) : null;
+            if (hasValue && argName.contentEquals("--xiconfig")) {
                 try {
-                    confpath=arg.substring("--xiconfig=".length());
+                    confpath=argValue;
                     // try to load as xi2 config
                     try {
                         Logger.getLogger(this.getClass().getName()).log(Level.INFO, "Try to parse config as xiSEARCH2 config");
@@ -250,33 +249,34 @@ public class XiCSVinFDR extends CSVinFDR implements XiInFDR{
                     Logger.getLogger(XiCSVinFDR.class.getName()).log(Level.SEVERE, "Error parsing config file:", ex);
                     System.exit(-1);
                 }
-            } else if (arg.toLowerCase().startsWith("--xiversion=")) {
-                xiVersion = arg.substring(arg.indexOf("=") + 1);
-            }else if (arg.toLowerCase().contentEquals("--gui")) {
+            } else if (hasValue && argName.contentEquals("--xiversion")) {
+                xiVersion = argValue;
+            } else if (!hasValue && argName.contentEquals("--gui")) {
                 startGUI = true;
-            }else if (arg.toLowerCase().startsWith("--fasta=")) {
-                    String fastapath=arg.substring("--fasta=".length());
+            } else if (hasValue && argName.contentEquals("--fasta")) {
+                    String fastapath=argValue;
                     searchedFastas.add(fastapath);
-            }else if (arg.toLowerCase().equals("--lastowner")) {
+            } else if (!hasValue && argName.contentEquals("--lastowner")) {
                     lastMzIDowner = true;
-            }else if (arg.toLowerCase().startsWith("--flagmodifications")) {
-                setMarkModifications(true);
-            }else if (arg.toLowerCase().startsWith("--writemzid")) {
+            } else if (argName.contentEquals("--flagmodifications")) {
+                // also accepted with a value, e.g. --flagmodifications=false
+                setMarkModifications(!hasValue || isTrue(argValue));
+            } else if (argName.contentEquals("--writemzid")) {
+                setWriteMzID(!hasValue || isTrue(argValue));
+            } else if (hasValue && argName.contentEquals("--mzidfirst")) {
+                mzid_owner.first=argValue;
                 setWriteMzID(true);
-            } else if (arg.startsWith("--mzidfirst=")) {
-                mzid_owner.first=arg.substring(arg.indexOf("=")+1);
+            } else if (hasValue && argName.contentEquals("--mzidlast")) {
+                mzid_owner.last=argValue;
                 setWriteMzID(true);
-            } else if (arg.startsWith("--mzidlast=")) {
-                mzid_owner.last=arg.substring(arg.indexOf("=")+1);
+            } else if (hasValue && argName.contentEquals("--mzidemail")) {
+                mzid_owner.email=argValue;
                 setWriteMzID(true);
-            } else if (arg.startsWith("--mzidemail=")) {
-                mzid_owner.email=arg.substring(arg.indexOf("=")+1);
+            } else if (hasValue && argName.contentEquals("--mzidorg")) {
+                mzid_owner.org=argValue;
                 setWriteMzID(true);
-            } else if (arg.startsWith("--mzidorg=")) {
-                mzid_owner.org=arg.substring(arg.indexOf("=")+1);
-                setWriteMzID(true);
-            } else if (arg.startsWith("--mzidaddr=")) {
-                mzid_owner.address=arg.substring(arg.indexOf("=")+1).replace("\\n","\n");
+            } else if (hasValue && argName.contentEquals("--mzidaddr")) {
+                mzid_owner.address=argValue.replace("\\n","\n");
                 setWriteMzID(true);
             }  else {
                unknown.add(arg);

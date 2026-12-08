@@ -343,6 +343,22 @@ public class PeptidePair extends AbstractFDRElement<PeptidePair> {//implements C
     }
 
     /**
+     * @return the score of peptide 1 of this pair, from the best PSM of each
+     * charge state (NaN until {@link #setScore()} was called)
+     */
+    public double getPeptide1Score() {
+        return peptide1score;
+    }
+
+    /**
+     * @return the score of peptide 2 of this pair, from the best PSM of each
+     * charge state (NaN until {@link #setScore()} was called)
+     */
+    public double getPeptide2Score() {
+        return peptide2score;
+    }
+
+    /**
      * returns the link that is supported by this peptidepair encapsulated in a
      * ArrayList.
      *
@@ -430,7 +446,7 @@ public class PeptidePair extends AbstractFDRElement<PeptidePair> {//implements C
         int prot2size = prot2.size();
         for (Protein p : prot2) {
             if (p.equals(prot)) {
-                score += peptide1score * peptide1score / prot2size;
+                score += peptide2score * peptide2score / prot2size;
                 break;
             }
         }

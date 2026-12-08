@@ -156,7 +156,9 @@ public class MZIdentMLExport {
             name2Enzyme.put(e[1].toLowerCase().replace(" ", "").replace("_", "").replace("-", ""),e);
         }
     }
-
+    /** The ids of the DBSequences are this followed by the accession - with "decoy" in between for decoys */
+    private static final String DBSEQUENCE_ID_PREFIX = "dbseq_";
+    
     OfflineFDR fdr;
     FDRResult fdrResult;
     /**
@@ -603,7 +605,6 @@ public class MZIdentMLExport {
             // Get the next spectrum.
 //            Spectrum spectrum = iter.next();
             PSM f = psms.get(0);
-            int spectrumNumber = Integer.parseInt(f.getScan());//note: spectrum number seems to be a sequential index. For the spectrum number as found in xtandem file use spectrumId
             String run = f.getRun();
 
             /**
@@ -688,12 +689,12 @@ public class MZIdentMLExport {
                     if (pp.isLinear()) {
                         // linear match -> only one peptide
                         psmpeps = new Peptide[1];
-                        peppairkey = pp.getPeptide1().getId() + "_" + pp.getPeptide1().getSequence();
+                        peppairkey = peptideKey(pp.getPeptide1());
                         
                     } else {
                         // crosslink -> two peptides
                         psmpeps = new Peptide[2];
-                        peppairkey = pp.getPeptide1().getId() +"_"+pp.getPeptide1().getSequence() + "_" + pp.getPeptide2().getId()  +"_"+pp.getPeptide2().getSequence()+
+                        peppairkey = peptideKey(pp.getPeptide1()) + "_" + peptideKey(pp.getPeptide2()) +
                                  "_" + pp.getPeptideLinkSite1() + "_" + pp.getPeptideLinkSite2() + "_" + psm.getCrosslinker();
                     }
                     //psmpeps = new Peptide[pp_peptides.size()];
@@ -752,7 +753,7 @@ public class MZIdentMLExport {
                                 mod.getCvParam().add(xlModParam);
                                 mod.getCvParam().addAll(stubs);
                                 mzidPep.getModification().add(mod);
-                                link = pp.getPeptideLinkSite(pi+1);
+                                link = pp.getPeptideLinkSite(pi+1) - 1;
                                 mod = getCrosslinkerReceptorModification(link, 0, fragmentIsMono);
                                 xlModParam = new CvParam();
                                 xlModParam.setAccession(getCrosslinkedAcceptorModAcc());
@@ -863,12 +864,12 @@ public class MZIdentMLExport {
                     HashMap<org.rappsilber.fdr.entities.Protein, HashSet<Integer>> protPositions = pep.getPositions();
                     for (org.rappsilber.fdr.entities.Protein prot : protPositions.keySet())  {
                         String protKey =  (prot.isDecoy() ? "decoy" : "") + prot.getAccession();
-                        String dbSeqId = "dbseq_" + protKey;
+                        String dbSeqId = DBSEQUENCE_ID_PREFIX + protKey;
                         DBSequence dbSeq = foundProts.get(protKey);
                         if (dbSeq == null) {
                             dbSeq = new DBSequence();
                             foundProts.put(protKey, dbSeq);
-                            dbSeq.setAccession(prot.getAccession());
+                            dbSeq.setAccession((prot.isDecoy() ? "DECOY:" : "") + prot.getAccession());
                             if (prot.isDecoy()) {
                                 dbSeq.setName("decoy");
                             } else {
@@ -918,7 +919,7 @@ public class MZIdentMLExport {
                         }
                         
                         for (int pos : protPositions.get(prot)) {
-                            String pepEvidKey = "pepevid_pep_" + pep.getId() +"_" + pep.getSequence() + "_prot" + protKey + "_" + pos + "_pepkey_" + pi+ "_"+pepkey.toString();
+                            String pepEvidKey = "pepevid_pep_" + peptideKey(pep) + "_prot" + protKey + "_" + pos + "_pepkey_" + pi+ "_"+pepkey.toString();
                             PeptideEvidence pepEvid = pepEvidLookup.get(pepEvidKey);
                             if (pepEvid == null) {
                                 pepEvid = new PeptideEvidence();
@@ -1114,6 +1115,16 @@ public class MZIdentMLExport {
             residuepairID++;
         }        
         
+    }
+
+    /**
+     * Key of a peptide for mzIdentML ids: sequence and decoy flag, the same
+     * fields {@link org.rappsilber.fdr.entities.Peptide#equals(Object)} uses.
+     * The internal peptide id is not used: a target and a decoy with the same
+     * sequence share it, and merged inputs can repeat it.
+     */
+    private static String peptideKey(org.rappsilber.fdr.entities.Peptide pep) {
+        return (pep.isDecoy() ? "d_" : "") + pep.getSequence();
     }
 
     private ArrayList<CvParam> parseStubs(RunConfig conf) {
