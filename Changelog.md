@@ -19,6 +19,7 @@
 * Crosslinks of protein groups that fail the validity check are no longer reported
 * mzIdentML export: decoy protein accessions start with DECOY: (names stay decoy); the prefix is removed again when reading mzIdentML
 * mzIdentML input: if the two peptides of a crosslink have different scores, the match gets the worse one (before: the sum)
+* mzIdentML input: if only one peptide of a crosslink has a score, it is used for both; without any score the match gets 0 (before: a missing crosslink score caused an error)
 * CSV input with only a peptide1 score column: peptide 2 of a crosslink gets 5% of the score (linear matches: all of it)
 * Merged inputs (several files, "add" in the GUI) use the same peptide and protein objects, and self/between is tested again after merging
 * Command line: option names are case-insensitive; flags are given without a value (--writemzid and --flagmodifications also accept e.g. =false); options that need a value must have one
