@@ -600,7 +600,7 @@ public class CSVinFDR extends OfflineFDR {
 
                     }
                 }
-                if (rowDecoy1 || rowDecoy2 || mixedDecoy) {
+                if (Boolean.TRUE.equals(rowDecoy1) || Boolean.TRUE.equals(rowDecoy2) || mixedDecoy) {
                     decoyPSMs++;
                 }
                 
