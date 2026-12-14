@@ -457,6 +457,12 @@ public class MZIdentMLFDR extends OfflineFDR {
             boolean crosslinkedDecoys = false;
             int countCrosslinkedPSM = 0;
             for (ArrayList<SpectrumIdentificationItem> xlsiis : crosslinkedPSM.values()) {
+                if (xlsiis.size() < 2) {
+                    // only one SpectrumIdentificationItem of this cross-linked match was read
+                    throw new IllegalArgumentException(
+                            "Only one SpectrumIdentificationItem found for a crosslink - file possibly corrupt"
+                    );
+                }
                 SpectrumIdentificationItem sii1 = xlsiis.get(0);
                 SpectrumIdentificationItem sii2 = xlsiis.get(1);
                 uk.ac.ebi.jmzidml.model.mzidml.Peptide pep1 = peptideIdHashMap.get(sii1.getPeptideRef());
