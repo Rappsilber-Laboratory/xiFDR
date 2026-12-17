@@ -1470,7 +1470,8 @@ public abstract class OfflineFDR {
                 String xlmod = xl.toLowerCase();
                 ArrayList<PSM> no_cross_pept_current = new ArrayList<>();
                 for (PSM p :no_cross_pep) {
-                    if ((p.isLinear() && p.getPeptide1().getSequence().contains(xlmod)) || p.isInternal()) {
+                    // non-covalent matches give no self support (isInternal is true for two peptides of one protein)
+                    if ((p.isLinear() && p.getPeptide1().getSequence().contains(xlmod)) || (p.isInternal() && !p.isNonCovalent())) {
                         p.setHasXLMods(true);
                         cross_pep.add(p);
                         p.getProteinGroup1().setXLModSupport(true);
@@ -1502,8 +1503,13 @@ public abstract class OfflineFDR {
         CountOccurence<String> fdrgroups = new CountOccurence<String>();
 
         int maxAmbiguity = settings.getMaxProteinAmbiguity();
+        // non-covalent peptide pairs give no support to protein groups (as for links and PPIs):
+        // they do not get a protein group a score, support flags or a place in the protein group FDR
         if (maxAmbiguity == 0) {
             for (PeptidePair pp : peps.filteredResults()) {
+                if (pp.isNonCovalent()) {
+                    continue;
+                }
                 Peptide p = pp.getPeptide1();
                 if (p != Peptide.NOPEPTIDE) {
                     ProteinGroup pg = p.getProteinGroup();
@@ -1520,6 +1526,9 @@ public abstract class OfflineFDR {
             }
         } else {
             for (PeptidePair pp : peps.filteredResults()) {
+                if (pp.isNonCovalent()) {
+                    continue;
+                }
 
                 Peptide p = pp.getPeptide1();
                 if (p != Peptide.NOPEPTIDE) {
